@@ -148,7 +148,7 @@ not an isolated optimistic-lock race.
 | GET / PUT / DELETE | `/api/vehicles/{id}` | Read / update / deactivate a vehicle |
 | GET / POST | `/api/employees` | List active employees / create an employee |
 | GET / PUT / DELETE | `/api/employees/{id}` | Read / update / deactivate an employee |
-| POST | `/api/shipments` | Create a shipment and its initial history event |
+| GET / POST | `/api/shipments` | Paginated shipment list / create a shipment and its initial history event |
 | GET | `/api/shipments/{id}` | Read a shipment |
 | PUT | `/api/shipments/{id}/trip` | Assign or change a trip |
 | PATCH | `/api/shipments/{id}/status` | Change status, except loading |
@@ -167,7 +167,13 @@ and explicit business/version conflicts return 409.
 
 The overdue endpoint accepts zero-based `page` and `size` from 1 to 100, with
 defaults of 0 and 20. Its JPQL query uses `expectedDeliveryAt < now`, excludes
-`DELIVERED`, and orders by deadline and ID. Other list endpoints are unpaginated.
+`DELIVERED`, and orders by deadline and ID.
+
+The general shipment list uses the same pagination limits and defaults. It
+returns `{content, page, size, totalElements, totalPages}`, ordered by ID descending.
+Optional `trackingNumber` matches a case-insensitive literal substring; `status`
+accepts a shipment enum value. The filters combine with AND. Customer, trip,
+employee, and vehicle lists are currently unpaginated.
 
 Public tracking includes the tracking number, status, creation time, expected
 delivery time, and status/timestamp history. It excludes customer contact details,
@@ -204,7 +210,7 @@ See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundarie
 - Decide whether a separate delivery timestamp is needed in addition to history.
 - Define customer deactivation and deletion behavior for customers with shipments.
 - Add consistent API error bodies and database-conflict mapping.
-- Add shipment search and pagination for other lists.
+- Add pagination for other resource lists and broader shipment search fields.
 - Introduce versioned database migrations.
 - Add authentication and derive event actors from authenticated accounts. At
   present, callers supply an active employee ID, and account ownership is not enforced.

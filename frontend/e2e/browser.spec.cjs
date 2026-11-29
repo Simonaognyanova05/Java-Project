@@ -320,3 +320,41 @@ test('employee registry links to active crews and permits deactivation after cre
   const history = await (await request.get(`/api/shipments/${fixture.loadedShipment.id}/history`)).json();
   expect(history[2].employeeId).toBe(fixture.employeeId);
 });
+
+test('shipment list shows three new saved shipments and opens their details after reload', async ({ page, request, fixture }) => {
+  const shipments = [];
+  for (let i = 0; i < 3; i++) shipments.push(await createShipment(request, fixture.customer.id));
+  await page.goto('/shipments');
+  await expect(page.getByRole('table', { name: 'Списък с пратки' })).toBeVisible();
+  for (const shipment of shipments) await expect(page.getByRole('link', { name: shipment.trackingNumber, exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('link', { name: shipments[2].trackingNumber, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Пратка #' + shipments[2].id, exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Към пратки', exact: true }).click();
+  await expect(page.getByRole('link', { name: shipments[0].trackingNumber, exact: true })).toBeVisible();
+  const width = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
+  expect(width.page).toBeLessThanOrEqual(width.viewport + 1);
+});
+
+test('shipment list supports tracking/status filters, reset and real pagination', async ({ page, request, fixture }) => {
+  const shipments = [];
+  for (let i = 0; i < 21; i++) shipments.push(await createShipment(request, fixture.customer.id));
+  await page.goto('/shipments');
+  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(20);
+  const first = shipments[20].trackingNumber;
+  await page.getByRole('button', { name: 'Следваща →', exact: true }).click();
+  await expect(page.getByText(/^Страница 2 от/)).toBeVisible();
+  await expect(page.getByRole('link', { name: first, exact: true })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Tracking номер' }).fill(first.toUpperCase());
+  await page.getByRole('combobox', { name: 'Статус', exact: true }).selectOption('CREATED');
+  await page.getByRole('button', { name: 'Търси', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Намерени пратки: 1');
+  await expect(page.getByRole('link', { name: first, exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Статус', exact: true }).selectOption('LOADED');
+  await page.getByRole('button', { name: 'Търси', exact: true }).click();
+  await expect(page.getByText('Няма пратки по избраните филтри.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Изчисти', exact: true }).click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(20);
+  await expect(page.getByRole('link', { name: first, exact: true })).toBeVisible();
+});

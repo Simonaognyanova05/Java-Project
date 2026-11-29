@@ -268,3 +268,25 @@ test('registry validation and update uniqueness return 400/404/409 rather than 5
     expect((await request.get(route + '/999999999')).status()).toBe(404);
   }
 });
+
+test('shipment list exposes new records, pagination and combined search filters', async ({ request, fixture }) => {
+  const first = await createShipment(request, fixture.customer.id);
+  const second = await createShipment(request, fixture.customer.id);
+  const third = await createShipment(request, fixture.customer.id);
+  const response = await request.get('/api/shipments?size=2');
+  expect(response.status()).toBe(200);
+  const page = await response.json();
+  expect(page.content.map((item) => item.id)).toEqual([third.id, second.id]);
+  expect(page.totalElements).toBeGreaterThanOrEqual(5);
+  const next = await (await request.get('/api/shipments?size=2&page=1')).json();
+  expect(next.content[0].id).toBe(first.id);
+  const search = third.trackingNumber.toUpperCase();
+  const matches = await (await request.get('/api/shipments?trackingNumber=' + search + '&status=CREATED')).json();
+  expect(matches.totalElements).toBe(1);
+  expect(matches.content[0].id).toBe(third.id);
+  expect((await (await request.get('/api/shipments?trackingNumber=' + search + '&status=LOADED')).json()).content).toEqual([]);
+  expect((await (await request.get('/api/shipments?trackingNumber=%25')).json()).totalElements).toBe(0);
+  for (const query of ['page=-1', 'size=0', 'size=101', 'status=UNKNOWN']) {
+    expect((await request.get('/api/shipments?' + query)).status()).toBe(400);
+  }
+});

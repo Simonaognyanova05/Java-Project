@@ -187,7 +187,7 @@ for icon buttons. Status indicators include text as well as color.
 |---|---|---|
 | `/` | Redirect to `/dashboard` | Consistent entry point |
 | `/dashboard` | Overview | Summaries, selected trip, available shipments, and delays |
-| `/shipments` | Shipment workspace | Available reports and lookup by ID |
+| `/shipments` | Shipment list | Pagination, tracking/status filters, and links to details |
 | `/shipments/new` | New shipment | Creation form |
 | `/shipments/:id` | Shipment details | Data, status, and trip assignment |
 | `/trips` | Trips | Listing, creation, and editing |
@@ -197,9 +197,9 @@ for icon buttons. Status indicators include text as well as color.
 | `/vehicles` | Fleet | Active vehicle CRUD, capacity checks, and deactivation |
 | `*` | Page not found | Navigation back to the application |
 
-A general shipment list and tracking-number search require additional backend
-support. Until those exist, expose supported
-operations or a clearly labeled demonstration view. Navigation for planned modules
+The general shipment list and tracking-number filtering use GET /api/shipments.
+For remaining planned functionality, expose supported operations or a clearly
+labeled preparation view. Navigation for planned modules
 must not lead to forms that appear to save data when no operation exists.
 
 ## 8. Available API Contract
@@ -218,6 +218,7 @@ classes are the source of truth for exact request and response fields.
 | `GET / PUT / DELETE /api/employees/{id}` | Read / edit / deactivate an employee |
 | `GET / POST /api/vehicles` | List active vehicles / create a vehicle |
 | `GET / PUT / DELETE /api/vehicles/{id}` | Read / edit / deactivate a vehicle |
+| `GET /api/shipments` | Paginated list with optional trackingNumber and status filters |
 | `GET /api/trips` | List active trips |
 | `POST /api/trips` | Create a trip |
 | `GET /api/trips/{id}` | Read an active trip |

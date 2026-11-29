@@ -35,7 +35,7 @@ contracts or add backend dependencies to placeholder routes.
 |---|---|
 | `/` | Redirects to `/dashboard` |
 | `/dashboard` | Live trip summary and paginated overdue shipments |
-| `/shipments` | Shipment workspace placeholder |
+| `/shipments` | Paginated shipment list with tracking/status filters and detail links |
 | `/shipments/new` | Existing shipment creation form |
 | `/shipments/:id` | Shipment data, history, QR image, and trip assignment |
 | `/trips` | Active trips with create/edit/deactivate dialogs |
@@ -86,7 +86,7 @@ shipment submission retain their existing service integrations. The duplicate
 sidebar/header/footer and their old CSS were removed. No placeholder health,
 authentication, notification, or secure-connection claims are displayed by the shell.
 
-The Jest/React Testing Library suite contains 72 passing tests. Browser E2E
+The Jest/React Testing Library suite contains 78 passing tests. Browser E2E
 verification is described below and in the linked test report.
 Layout tests cover nested active navigation, breadcrumbs, mobile focus/keyboard
 behavior, route selection, and resizing. A form regression test uses mocked API
@@ -233,7 +233,7 @@ Run the complete backend suite against PostgreSQL with the same isolation:
 npm run test:backend:postgres
 ```
 
-The E2E run has 28 API cases and 17 browser cases repeated in four configurations:
+The E2E suite defines 29 API cases and 19 browser cases repeated in four configurations:
 Chromium, Firefox, WebKit, and Pixel 7 mobile Chromium emulation. Screenshots and
 traces are retained on failure. Open the report with:
 
@@ -261,7 +261,7 @@ to an interactive Bulgarian UAT protocol in Downloads. PostgreSQL settings come
 from the same backend `.env` / E2E overrides described above. `UAT_DATABASE=h2`
 can be used when PostgreSQL is unavailable.
 
-The user records the actual outcome of each of the 23 cases, adds notes, and
+The user records the actual outcome of each of the 24 cases, adds notes, and
 exports JSON or prints the protocol to PDF. Cases start as not executed; an
 automated smoke check does not mark them accepted. `npm run uat:status` shows the
 current session. Keep it running while performing acceptance testing, then use
@@ -293,3 +293,15 @@ on the existing Modal, FormField, Button, and DataTable. Reads are cancellable,
 pending mutations prevent duplicate submission/dismissal, errors preserve form
 input, and deactivation removes a row only after server success. IDs shown in the
 registries can be used by the trip and crew forms.
+
+## Shipment list
+
+`/shipments` loads the real `GET /api/shipments` endpoint. It shows the total
+number of records, tracking links, recipient, status, weight, expected delivery,
+and assigned trip links. Pages contain 20 records, newest ID first. Tracking
+substring and status filters combine, reset returns to the first page, and reads
+are cancelled on navigation. Loading, empty results, errors, and retry are visible.
+
+After updating this endpoint, restart the separately running backend on port
+8080. CRA reloads frontend changes, but it does not restart Java. A 405 from
+`GET /api/shipments` indicates the old backend process is still running.
