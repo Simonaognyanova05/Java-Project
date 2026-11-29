@@ -199,3 +199,72 @@ test('missing records and malformed identifiers return controlled errors', async
     expect((await request.get(path)).status(), path).toBe(400);
   }
 });
+
+test('vehicle registry CRUD, normalized uniqueness and soft deactivation', async ({ request }) => {
+  const data = { registrationNumber: 'reg-' + unique(), capacityKg: 100, make: 'Ford', model: 'Transit', vehicleType: 'VAN' };
+  const response = await request.post('/api/vehicles', { data });
+  expect(response.status()).toBe(201);
+  const vehicle = await response.json();
+  expect(vehicle.registrationNumber).toBe(data.registrationNumber.toUpperCase());
+  expect(response.headers().location).toBe('/api/vehicles/' + vehicle.id);
+  expect((await request.post('/api/vehicles', { data: { ...data, registrationNumber: data.registrationNumber.toUpperCase() } })).status()).toBe(409);
+  expect((await request.put(`/api/vehicles/${vehicle.id}`, { data: { ...data, capacityKg: 120.5 } })).status()).toBe(200);
+  expect((await (await request.get(`/api/vehicles/${vehicle.id}`)).json()).capacityKg).toBe(120.5);
+  expect((await request.delete(`/api/vehicles/${vehicle.id}`)).status()).toBe(204);
+  expect((await request.get(`/api/vehicles/${vehicle.id}`)).status()).toBe(404);
+  expect((await (await request.get('/api/vehicles')).json()).some((item) => item.id === vehicle.id)).toBe(false);
+  expect((await request.post('/api/vehicles', { data })).status()).toBe(409);
+});
+
+test('employee registry CRUD accepts optional contacts and reserves identifiers', async ({ request }) => {
+  const data = { firstName: 'Иван', lastName: 'Регистър', employeeNumber: 'emp-' + unique(), email: null, phone: null };
+  const response = await request.post('/api/employees', { data });
+  expect(response.status()).toBe(201);
+  const employee = await response.json();
+  expect(employee.employeeNumber).toBe(data.employeeNumber.toUpperCase());
+  expect(employee.tripIds).toEqual([]);
+  expect((await request.post('/api/employees', { data })).status()).toBe(409);
+  expect((await request.put(`/api/employees/${employee.id}`, { data: { ...data, phone: '+359888111222' } })).status()).toBe(200);
+  expect((await (await request.get(`/api/employees/${employee.id}`)).json()).phone).toBe('+359888111222');
+  expect((await request.delete(`/api/employees/${employee.id}`)).status()).toBe(204);
+  expect((await request.get(`/api/employees/${employee.id}`)).status()).toBe(404);
+  expect((await (await request.get('/api/employees')).json()).some((item) => item.id === employee.id)).toBe(false);
+  expect((await request.post('/api/employees', { data })).status()).toBe(409);
+});
+
+test('vehicle mutations protect active trips and preserve existing assignments', async ({ request, fixture }) => {
+  const url = `/api/vehicles/${fixture.vehicleId}`;
+  const vehicle = await (await request.get(url)).json();
+  expect((await request.put(url, { data: { ...vehicle, capacityKg: 5 } })).status()).toBe(409);
+  expect((await request.delete(url)).status()).toBe(409);
+  expect((await (await request.get(url)).json()).capacityKg).toBe(100);
+  expect((await (await request.get(`/api/trips/${fixture.trip.id}`)).json()).vehicleId).toBe(fixture.vehicleId);
+});
+
+test('employee deactivation requires leaving active crews and preserves tracking actors', async ({ request, fixture }) => {
+  const url = `/api/employees/${fixture.employeeId}`;
+  expect((await (await request.get(url)).json()).tripIds).toContain(fixture.trip.id);
+  expect((await request.delete(url)).status()).toBe(409);
+  expect((await request.delete(`/api/trips/${fixture.trip.id}/employees/${fixture.employeeId}`)).status()).toBe(204);
+  expect((await request.delete(url)).status()).toBe(204);
+  const history = await (await request.get(`/api/shipments/${fixture.loadedShipment.id}/history`)).json();
+  expect(history[2].employeeId).toBe(fixture.employeeId);
+  expect((await request.put(`/api/trips/${fixture.trip.id}/employees/${fixture.employeeId}`)).status()).toBe(404);
+});
+
+test('registry validation and update uniqueness return 400/404/409 rather than 500', async ({ request, fixture }) => {
+  for (const capacityKg of [0, -1, 1.001, null]) {
+    expect((await request.post('/api/vehicles', { data: { registrationNumber: 'INVALID', capacityKg } })).status()).toBe(400);
+  }
+  expect((await request.post('/api/employees', { data: { firstName: 'Иван', lastName: 'Тест', employeeNumber: ' ', email: 'bad' } })).status()).toBe(400);
+  const a = { firstName: 'Иван', lastName: 'Уникален', employeeNumber: 'A-' + unique(), email: unique() + '@example.com' };
+  const first = await (await request.post('/api/employees', { data: a })).json();
+  const secondBody = { ...a, employeeNumber: 'B-' + unique(), email: unique() + '@example.com' };
+  const second = await (await request.post('/api/employees', { data: secondBody })).json();
+  expect((await request.put(`/api/employees/${second.id}`, { data: { ...secondBody, email: a.email.toUpperCase() } })).status()).toBe(409);
+  expect((await (await request.get(`/api/employees/${first.id}`)).json()).email).toBe(a.email);
+  for (const route of ['/api/employees', '/api/vehicles']) {
+    expect((await request.get(route + '/0')).status()).toBe(400);
+    expect((await request.get(route + '/999999999')).status()).toBe(404);
+  }
+});

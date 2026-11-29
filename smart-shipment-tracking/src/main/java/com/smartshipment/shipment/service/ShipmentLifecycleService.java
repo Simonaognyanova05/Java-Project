@@ -57,7 +57,7 @@ public class ShipmentLifecycleService {
 			throw conflict("Use the load endpoint to move an accepted shipment to LOADED");
 		}
 
-		Employee employee = employees.findByIdAndDeletedFalse(request.employeeId())
+		Employee employee = employees.findActiveForUpdate(request.employeeId())
 				.orElseThrow(() -> notFound("Active employee"));
 		ShipmentStatus previousStatus = shipment.getStatus();
 		try {

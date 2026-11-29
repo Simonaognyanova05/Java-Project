@@ -14,6 +14,8 @@ import com.smartshipment.tracking.entity.TrackingEvent;
 import com.smartshipment.tracking.repository.TrackingEventRepository;
 import com.smartshipment.trip.entity.Trip;
 import com.smartshipment.trip.repository.TripRepository;
+import com.smartshipment.vehicle.entity.Vehicle;
+import com.smartshipment.vehicle.repository.VehicleRepository;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -33,14 +35,16 @@ public class ShipmentLoadingService {
     private final EmployeeRepository employees;
     private final TrackingEventRepository events;
     private final Clock clock;
+    private final VehicleRepository vehicles;
 
     public ShipmentLoadingService(ShipmentRepository shipments, TripRepository trips,
-            EmployeeRepository employees, TrackingEventRepository events, Clock clock) {
+            EmployeeRepository employees, TrackingEventRepository events, Clock clock, VehicleRepository vehicles) {
         this.shipments = shipments;
         this.trips = trips;
         this.employees = employees;
         this.events = events;
         this.clock = clock;
+        this.vehicles = vehicles;
     }
 
     public ShipmentAssignmentResponse load(@NotNull @Positive Long shipmentId,
@@ -59,14 +63,16 @@ public class ShipmentLoadingService {
         }
         Trip trip = trips.findByIdForUpdate(shipment.getTrip().getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
-        if (trip.isDeleted() || trip.getVehicle() == null || trip.getVehicle().isDeleted()) {
+        if (trip.isDeleted() || trip.getVehicle() == null) {
             throw conflict("Loading requires an active trip and vehicle");
         }
+        Vehicle vehicle = vehicles.findActiveForUpdate(trip.getVehicle().getId())
+                .orElseThrow(() -> conflict("Loading requires an active trip and vehicle"));
         // Assignment already reserves weight, so loading must not add it again.
-        if (shipments.totalAssignedWeight(trip.getId()).compareTo(trip.getVehicle().getCapacityKg()) > 0) {
+        if (shipments.totalAssignedWeight(trip.getId()).compareTo(vehicle.getCapacityKg()) > 0) {
             throw conflict("Trip capacity is exceeded");
         }
-        Employee employee = employees.findByIdAndDeletedFalse(employeeId)
+        Employee employee = employees.findActiveForUpdate(employeeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active employee not found"));
         shipment.markLoaded();
         events.saveAndFlush(new TrackingEvent(shipment, ShipmentStatus.ACCEPTED, ShipmentStatus.LOADED,

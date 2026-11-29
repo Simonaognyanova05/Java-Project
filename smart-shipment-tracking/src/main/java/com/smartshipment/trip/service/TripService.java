@@ -94,7 +94,7 @@ public class TripService {
 
     public TripResponse addEmployee(@Positive Long id, @Positive Long employeeId) {
         Trip trip = getForUpdate(id);
-        Employee employee = employeeRepository.findByIdAndDeletedFalse(employeeId)
+        Employee employee = employeeRepository.findActiveForUpdate(employeeId)
                 .orElseThrow(() -> notFound("Active employee"));
         trip.addEmployee(employee);
         tripRepository.flush();
@@ -114,7 +114,7 @@ public class TripService {
     }
 
     private Vehicle getActiveVehicle(Long id) {
-        return vehicleRepository.findByIdAndDeletedFalse(id)
+        return vehicleRepository.findActiveForUpdate(id)
                 .orElseThrow(() -> notFound("Active vehicle"));
     }
 

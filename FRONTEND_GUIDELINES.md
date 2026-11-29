@@ -193,12 +193,12 @@ for icon buttons. Status indicators include text as well as color.
 | `/trips` | Trips | Listing, creation, and editing |
 | `/trips/:id` | Trip details | Vehicle, crew, and assigned shipments |
 | `/customers` | Customers | Existing Customer CRUD |
-| `/employees` | Crew | Planned management after the API is available |
-| `/vehicles` | Fleet | Planned management after the API is available |
+| `/employees` | Crew | Active staff CRUD, deactivation, and links to assigned trips |
+| `/vehicles` | Fleet | Active vehicle CRUD, capacity checks, and deactivation |
 | `*` | Page not found | Navigation back to the application |
 
-A general shipment list, tracking-number search, and employee/vehicle management
-require additional backend endpoints. Until those exist, expose supported
+A general shipment list and tracking-number search require additional backend
+support. Until those exist, expose supported
 operations or a clearly labeled demonstration view. Navigation for planned modules
 must not lead to forms that appear to save data when no operation exists.
 
@@ -214,6 +214,10 @@ classes are the source of truth for exact request and response fields.
 | `GET /api/customers/{id}` | Read a customer |
 | `PUT /api/customers/{id}` | Update a customer |
 | `DELETE /api/customers/{id}` | Hard-delete a customer in the current implementation |
+| `GET / POST /api/employees` | List active employees / create an employee |
+| `GET / PUT / DELETE /api/employees/{id}` | Read / edit / deactivate an employee |
+| `GET / POST /api/vehicles` | List active vehicles / create a vehicle |
+| `GET / PUT / DELETE /api/vehicles/{id}` | Read / edit / deactivate a vehicle |
 | `GET /api/trips` | List active trips |
 | `POST /api/trips` | Create a trip |
 | `GET /api/trips/{id}` | Read an active trip |

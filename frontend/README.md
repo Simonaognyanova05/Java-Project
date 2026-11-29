@@ -41,8 +41,8 @@ contracts or add backend dependencies to placeholder routes.
 | `/trips` | Active trips with create/edit/deactivate dialogs |
 | `/trips/:id` | Real trip details, editing and deactivation |
 | `/customers` | Customer CRUD with API-backed forms and delete confirmation |
-| `/employees` | Crew management placeholder |
-| `/vehicles` | Fleet management placeholder |
+| `/employees` | Active staff registry with create/edit/deactivate and trip links |
+| `/vehicles` | Active fleet registry with create/edit/deactivate and capacity rules |
 | Other paths | Not-found page with a recovery link |
 
 Placeholders are clearly labeled; they do not fetch or simulate business data.
@@ -86,7 +86,7 @@ shipment submission retain their existing service integrations. The duplicate
 sidebar/header/footer and their old CSS were removed. No placeholder health,
 authentication, notification, or secure-connection claims are displayed by the shell.
 
-The Jest/React Testing Library suite contains 64 passing tests. Browser E2E
+The Jest/React Testing Library suite contains 72 passing tests. Browser E2E
 verification is described below and in the linked test report.
 Layout tests cover nested active navigation, breadcrumbs, mobile focus/keyboard
 behavior, route selection, and resizing. A form regression test uses mocked API
@@ -163,10 +163,9 @@ The shared Modal/Button/FormField/DataTable components follow Option 2.
 Trips are deactivated via DELETE, not permanently removed. The backend rejects
 deactivation when undelivered shipments exist.
 
-Vehicle selection currently uses an explicitly labeled ID input because there is
-no vehicle-list HTTP endpoint. Supply an existing active vehicle ID; no simulated
-fleet options are provided. Vehicle/employee CRUD and shipment assignment remain
-separate features.
+Vehicle selection currently uses an explicitly labeled ID input. Find an active
+vehicle's ID in `/vehicles`, then supply it to the trip form. The fleet registry
+provides actual API-backed records and capacity management.
 
 Creation omits expectedVersion. Editing reads the latest trip, preserves timestamp
 precision and submits its actual version. On 409, entered data stays visible and
@@ -183,7 +182,8 @@ deactivation, detail links, retry and cancellation.
 Trip details include an API-backed crew panel. Assign an existing active employee
 by ID through PUT /api/trips/{id}/employees/{employeeId}; the response replaces
 the current trip, including its version. A duplicate ID is caught locally.
-There is no employee listing/lookup HTTP endpoint, so names/options are not invented.
+The `/employees` registry now lists actual employee records and links to their
+active trips. The crew panel continues to accept the explicitly labeled ID.
 
 Removing a crew member requires confirmation and sends DELETE to the same path.
 This only removes the assignment, not the employee profile. After 204, the trip
@@ -233,7 +233,7 @@ Run the complete backend suite against PostgreSQL with the same isolation:
 npm run test:backend:postgres
 ```
 
-The E2E run has 23 API cases and 13 browser cases repeated in four configurations:
+The E2E run has 28 API cases and 17 browser cases repeated in four configurations:
 Chromium, Firefox, WebKit, and Pixel 7 mobile Chromium emulation. Screenshots and
 traces are retained on failure. Open the report with:
 
@@ -251,3 +251,45 @@ If a run is interrupted before teardown, list its orphan schemas with
 `node e2e/start-backend.cjs --list-schemas` while `E2E_DATABASE=postgres`, then
 remove the specific schema with `--drop-schema=e2e_<UUID>`. Cleanup accepts only
 the generated E2E schema name format.
+
+## User acceptance testing (UAT)
+
+From this directory, run `npm run uat:start`. It builds the current frontend,
+starts an isolated PostgreSQL-backed test environment, and prepares records for
+manual business scenarios. The command prints the application URL and the path
+to an interactive Bulgarian UAT protocol in Downloads. PostgreSQL settings come
+from the same backend `.env` / E2E overrides described above. `UAT_DATABASE=h2`
+can be used when PostgreSQL is unavailable.
+
+The user records the actual outcome of each of the 23 cases, adds notes, and
+exports JSON or prints the protocol to PDF. Cases start as not executed; an
+automated smoke check does not mark them accepted. `npm run uat:status` shows the
+current session. Keep it running while performing acceptance testing, then use
+`npm run uat:stop` to remove the temporary schema and stop its servers. Protocol
+files remain available afterwards.
+
+`npm run uat:check` performs a read-only environment/protocol readiness smoke
+check in headless Chromium. It verifies that all cases remain unexecuted and the
+acceptance decision remains unset; this is not a user acceptance result.
+
+See [the UAT plan](../docs/UAT_PLAN.md) for scope, prerequisites, dependencies,
+acceptance criteria, and the known incomplete lifecycle scenario.
+
+## Fleet and employee registries
+
+`/vehicles` supports active-only list/read, creation, editing, and confirmed
+deactivation. Fields are registration number, capacity in kg, optional make,
+model, and type. Identifiers are normalized by the backend; duplicate identifiers
+remain reserved after deactivation. Capacity edits cannot invalidate the reserved
+weight of any active trip. A vehicle with undelivered shipments cannot be deactivated.
+
+`/employees` supports the same lifecycle with first/last name, employee number,
+optional email/phone, and links to active trip assignments. Employee number and
+nonempty email must be unique. The employee must be removed from all active crews
+before deactivation. Historical event actors and completed-trip memberships remain.
+
+The two pages share `components/management/RegistryPage` and `RegistryForm`, built
+on the existing Modal, FormField, Button, and DataTable. Reads are cancellable,
+pending mutations prevent duplicate submission/dismissal, errors preserve form
+input, and deactivation removes a row only after server success. IDs shown in the
+registries can be used by the trip and crew forms.

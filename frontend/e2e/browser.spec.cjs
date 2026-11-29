@@ -205,11 +205,118 @@ test('dashboard loads live overdue records and pages through them', async ({ pag
 });
 
 test('responsive pages preserve one shell without document-level horizontal overflow', async ({ page, fixture }) => {
-  for (const route of ['/customers', '/trips', '/shipments/new', `/shipments/${fixture.shipment.id}`, '/dashboard']) {
+  for (const route of ['/customers', '/trips', '/vehicles', '/employees', '/shipments/new', `/shipments/${fixture.shipment.id}`, '/dashboard']) {
     await page.goto(route);
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    if (['/customers', '/trips', '/vehicles', '/employees'].includes(route)) await expect(page.getByRole('table')).toBeVisible();
     const width = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
     expect(width.page, route).toBeLessThanOrEqual(width.viewport + 1);
   }
+});
+
+test('fleet form creates, rejects duplicates, edits and deactivates a persisted vehicle', async ({ page, request }) => {
+  const plate = 'REG-' + unique().toUpperCase();
+  await page.goto('/vehicles');
+  await page.getByRole('button', { name: 'Нов автомобил', exact: true }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Регистрационен номер', { exact: false }).fill(plate.toLowerCase());
+  await dialog.getByLabel('Капацитет (kg)', { exact: false }).fill('100.50');
+  await dialog.getByLabel('Марка', { exact: true }).fill('Ford');
+  await dialog.getByLabel('Модел', { exact: true }).fill('Transit');
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/vehicles') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Създай автомобил' }).click();
+  const vehicle = await (await response).json();
+  await expect(page.getByRole('row').filter({ hasText: plate })).toBeVisible();
+  await page.getByRole('button', { name: 'Нов автомобил', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Регистрационен номер', { exact: false }).fill(plate);
+  await dialog.getByLabel('Капацитет (kg)', { exact: false }).fill('100');
+  await dialog.getByRole('button', { name: 'Създай автомобил' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Регистрационният номер вече се използва');
+  await dialog.getByRole('button', { name: 'Отказ', exact: true }).click();
+  await page.getByRole('button', { name: 'Редактирай автомобил #' + vehicle.id, exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Капацитет (kg)', { exact: false })).toHaveValue('100.5');
+  await dialog.getByLabel('Капацитет (kg)', { exact: false }).fill('120.50');
+  await dialog.getByRole('button', { name: 'Запази промените' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  expect((await (await request.get(`/api/vehicles/${vehicle.id}`)).json()).capacityKg).toBe(120.5);
+  await page.getByRole('button', { name: 'Деактивирай автомобил #' + vehicle.id, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Отказ', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: plate })).toBeVisible();
+  await page.getByRole('button', { name: 'Деактивирай автомобил #' + vehicle.id, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Потвърди деактивацията' }).click();
+  await expect(page.getByRole('row').filter({ hasText: plate })).toHaveCount(0);
+  expect((await request.get(`/api/vehicles/${vehicle.id}`)).status()).toBe(404);
+});
+
+test('employee form creates, edits, handles duplicate number and deactivates', async ({ page, request }) => {
+  const number = 'EMP-' + unique().toUpperCase();
+  await page.goto('/employees');
+  await page.getByRole('button', { name: 'Нов служител', exact: true }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.locator('[name=firstName]').fill('Елена');
+  await dialog.getByLabel('Фамилия', { exact: false }).fill('Регистър');
+  await dialog.getByLabel('Служебен номер', { exact: false }).fill(number.toLowerCase());
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/employees') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Създай служител' }).click();
+  const employee = await (await response).json();
+  await expect(page.getByRole('row').filter({ hasText: number })).toBeVisible();
+  await page.getByRole('button', { name: 'Нов служител', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.locator('[name=firstName]').fill('Дублиран');
+  await dialog.getByLabel('Фамилия', { exact: false }).fill('Регистър');
+  await dialog.getByLabel('Служебен номер', { exact: false }).fill(number);
+  await dialog.getByRole('button', { name: 'Създай служител' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Служебният номер или имейлът вече се използва');
+  await dialog.getByRole('button', { name: 'Отказ', exact: true }).click();
+  await page.getByRole('button', { name: 'Редактирай служител #' + employee.id, exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.locator('[name=firstName]')).toHaveValue('Елена');
+  await dialog.getByLabel('Телефон').fill('+359888987654');
+  await dialog.getByRole('button', { name: 'Запази промените' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('row').filter({ hasText: number })).toContainText('+359888987654');
+  await page.getByRole('button', { name: 'Деактивирай служител #' + employee.id, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Потвърди деактивацията' }).click();
+  await expect(page.getByRole('row').filter({ hasText: number })).toHaveCount(0);
+  expect((await request.get(`/api/employees/${employee.id}`)).status()).toBe(404);
+});
+
+test('fleet UI rejects capacity reduction and deactivation with undelivered shipments', async ({ page, request, fixture }) => {
+  await page.goto('/vehicles');
+  await page.getByRole('button', { name: 'Редактирай автомобил #' + fixture.vehicleId, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Капацитет (kg)', { exact: false })).toHaveValue('100');
+  await dialog.getByLabel('Капацитет (kg)', { exact: false }).fill('5');
+  await dialog.getByRole('button', { name: 'Запази промените' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('резервираното тегло');
+  await expect(dialog.getByLabel('Капацитет (kg)', { exact: false })).toHaveValue('5');
+  await dialog.getByRole('button', { name: 'Отказ', exact: true }).click();
+  await page.getByRole('button', { name: 'Деактивирай автомобил #' + fixture.vehicleId, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Потвърди деактивацията' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('недоставени пратки');
+  expect((await (await request.get(`/api/vehicles/${fixture.vehicleId}`)).json()).capacityKg).toBe(100);
+});
+
+test('employee registry links to active crews and permits deactivation after crew removal', async ({ page, request, fixture }) => {
+  await page.goto('/employees');
+  await page.getByRole('button', { name: 'Деактивирай служител #' + fixture.employeeId, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Потвърди деактивацията' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('активните курсове');
+  await page.getByRole('dialog').getByRole('button', { name: 'Отказ', exact: true }).click();
+  await page.getByRole('link', { name: 'Курс #' + fixture.trip.id, exact: true }).click();
+  await page.getByRole('button', { name: 'Премахни служител #' + fixture.employeeId, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Премахни от курса' }).click();
+  await expect(page.getByText('Няма назначени служители.', { exact: true })).toBeVisible();
+  await page.goto('/employees');
+  await page.getByRole('button', { name: 'Деактивирай служител #' + fixture.employeeId, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Потвърди деактивацията' }).click();
+  await expect(page.getByRole('button', { name: 'Деактивирай служител #' + fixture.employeeId, exact: true })).toHaveCount(0);
+  expect((await request.get(`/api/employees/${fixture.employeeId}`)).status()).toBe(404);
+  const history = await (await request.get(`/api/shipments/${fixture.loadedShipment.id}/history`)).json();
+  expect(history[2].employeeId).toBe(fixture.employeeId);
 });

@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TripRepository extends JpaRepository<Trip, Long> {
+    boolean existsByEmployeesIdAndDeletedFalse(Long employeeId);
+
     @EntityGraph(attributePaths = {"vehicle", "employees"})
     List<Trip> findAllByDeletedFalseOrderByIdAsc();
 

@@ -36,8 +36,9 @@ transaction rules.
    On a Bash shell, use `./mvnw spring-boot:run`.
 
 The default port is 8080. Startup validates the existing schema. Vehicles and
-employees currently need database fixtures because their management routes are
-not implemented.
+employees can be managed through `/api/vehicles` and `/api/employees` and the
+corresponding frontend registries. Both support active-only list/read, creation,
+editing, and soft deactivation. Their fields use the existing database schema.
 
 `PUBLIC_TRACKING_BASE_URL` controls the URL placed in QR images. Its default is
 `http://localhost:8080/api/tracking`, followed by the shipment's tracking number.
@@ -67,5 +68,8 @@ variable. The suite uses `create-drop`; the database must be dedicated to tests,
 and the user needs permission to create schemas. To run a single class, add
 `-Dtest=ShipmentCapacityIntegrationTests`, for example.
 
-The tests exercise service/persistence behavior and selected HTTP routes. Public
-tracking and QR round-trip tests are still pending.
+The tests exercise service/persistence behavior and selected HTTP routes,
+including fleet/staff CRUD, historical-link preservation, and races between
+resource deactivation/capacity edits and assignments. The Playwright suite adds
+real browser/API checks, public tracking, and QR round-trip decoding; see the
+frontend README and `../docs/E2E_TEST_REPORT.md`.

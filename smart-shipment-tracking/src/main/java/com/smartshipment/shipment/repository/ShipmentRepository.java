@@ -36,4 +36,13 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
             @Param("deliveredStatus") ShipmentStatus deliveredStatus, Pageable pageable);
 
     boolean existsByTripIdAndStatusNot(Long tripId, ShipmentStatus status);
+
+    boolean existsByTripVehicleIdAndStatusNot(Long vehicleId, ShipmentStatus status);
+
+    @Query("""
+            select s.trip.id from Shipment s
+            where s.trip.vehicle.id = :vehicleId and s.trip.deleted = false
+            group by s.trip.id having sum(s.weightKg) > :capacity
+            """)
+    List<Long> findOverCapacityTripIds(@Param("vehicleId") Long vehicleId, @Param("capacity") BigDecimal capacity);
 }

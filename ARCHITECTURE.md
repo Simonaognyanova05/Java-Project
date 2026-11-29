@@ -53,7 +53,19 @@ customers, employees, trips, and vehicles are not cascade-deleted.
 
 Trips are deactivated through the API. Customers currently use physical deletion,
 subject to database foreign keys. Shipments and tracking events have no delete
-endpoint. Employee and vehicle management endpoints are not implemented.
+endpoint. Employees and vehicles have active-only CRUD endpoints and use
+deactivation rather than physical deletion.
+
+Employee numbers and vehicle registration numbers are trimmed and normalized to
+uppercase. Optional employee emails are normalized to lowercase; blank optional
+contacts become null. Unique identifiers remain reserved after deactivation.
+Employees expose sorted active `tripIds`, so staff can navigate to their crew
+assignments. Deactivation requires removal from every active trip first and
+preserves event actors and historical trip memberships.
+
+Vehicle deactivation is rejected while any of its trips has undelivered
+shipments. Capacity edits check the reserved weight of each active trip
+individually; weights from different trips are not summed together.
 
 ## Shipment creation and history
 
@@ -107,6 +119,14 @@ Assignment and loading use `READ_COMMITTED` transactions and a shared lock order
    ascending order to avoid opposite lock ordering.
 3. Check capacity and update the shipment before committing.
 
+Assignment and loading also lock the target vehicle after the trip locks.
+Loading and status changes lock the active employee before recording the event.
+Trip create/update locks its active vehicle, and crew assignment locks the active
+employee after the trip. Vehicle/employee management locks only the resource row,
+then reads related business constraints without acquiring trip locks afterwards.
+This serializes capacity edits/deactivation with assignments without reversing
+the shipment -> trip -> vehicle -> employee order.
+
 Trip updates, deactivation, and crew changes also lock the trip row. A replacement
 vehicle must fit the reserved shipment weight. A trip with undelivered shipments
 cannot be deactivated.
@@ -124,6 +144,10 @@ not an isolated optimistic-lock race.
 |---|---|---|
 | GET / POST | `/api/customers` | List / create customers |
 | GET / PUT / DELETE | `/api/customers/{id}` | Read / update / delete a customer |
+| GET / POST | `/api/vehicles` | List active vehicles / create a vehicle |
+| GET / PUT / DELETE | `/api/vehicles/{id}` | Read / update / deactivate a vehicle |
+| GET / POST | `/api/employees` | List active employees / create an employee |
+| GET / PUT / DELETE | `/api/employees/{id}` | Read / update / deactivate an employee |
 | POST | `/api/shipments` | Create a shipment and its initial history event |
 | GET | `/api/shipments/{id}` | Read a shipment |
 | PUT | `/api/shipments/{id}/trip` | Assign or change a trip |
@@ -180,7 +204,7 @@ See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundarie
 - Decide whether a separate delivery timestamp is needed in addition to history.
 - Define customer deactivation and deletion behavior for customers with shipments.
 - Add consistent API error bodies and database-conflict mapping.
-- Add employee/vehicle management, shipment search, and pagination for other lists.
+- Add shipment search and pagination for other lists.
 - Introduce versioned database migrations.
 - Add authentication and derive event actors from authenticated accounts. At
   present, callers supply an active employee ID, and account ownership is not enforced.
