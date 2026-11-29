@@ -3,6 +3,7 @@ package com.smartshipment.customer.service;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -54,7 +55,13 @@ public class CustomerService {
 		if (!customerRepository.existsById(id)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found");
 		}
-		customerRepository.deleteById(id);
+		try {
+			customerRepository.deleteById(id);
+			customerRepository.flush();
+		} catch (DataIntegrityViolationException exception) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"Customer has related records and cannot be deleted", exception);
+		}
 	}
 
 	private Customer getCustomer(Long id) {

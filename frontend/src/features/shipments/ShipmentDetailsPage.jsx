@@ -82,7 +82,7 @@ function ShipmentDetailsPage() {
       setAssignmentMessage('Пратката е разпределена към курса.');
     } catch (requestError) {
       setAssignmentMessage(requestError.status === 409
-        ? 'Конфликт: пратката е променена след зареждането. Презаредете детайлите и прегледайте актуалната версия.'
+        ? 'Конфликт: проверете актуалната версия и статуса на пратката, активността на курса и свободния му капацитет. Презаредете данните преди нов опит.'
         : requestError.message || 'Разпределянето не успя.');
     } finally { setAssigning(false); }
   };

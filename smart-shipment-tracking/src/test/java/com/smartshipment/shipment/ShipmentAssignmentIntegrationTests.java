@@ -108,9 +108,11 @@ class ShipmentAssignmentIntegrationTests {
         Trip target = trip("100");
         Shipment shipment = shipment("20");
         // Fixture setup only; production status changes belong to the lifecycle service.
-        entityManager.createNativeQuery("update shipments set status = :status where id = :id")
-                .setParameter("status", shipmentStatus.name()).setParameter("id", shipment.getId()).executeUpdate();
+        int updated = entityManager.createQuery("update Shipment s set s.status = :status where s.id = :id")
+                .setParameter("status", shipmentStatus).setParameter("id", shipment.getId()).executeUpdate();
+        assertThat(updated).isEqualTo(1);
         entityManager.clear();
+        assertThat(shipments.findById(shipment.getId()).orElseThrow().getStatus()).isEqualTo(shipmentStatus);
         mockMvc.perform(put("/api/shipments/" + shipment.getId() + "/trip")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tripId\":" + target.getId() + ",\"expectedVersion\":0}"))

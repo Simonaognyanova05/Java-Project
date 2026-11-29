@@ -34,10 +34,10 @@ contracts or add backend dependencies to placeholder routes.
 | URL | Current behavior |
 |---|---|
 | `/` | Redirects to `/dashboard` |
-| `/dashboard` | Overview placeholder |
+| `/dashboard` | Live trip summary and paginated overdue shipments |
 | `/shipments` | Shipment workspace placeholder |
 | `/shipments/new` | Existing shipment creation form |
-| `/shipments/:id` | Shipment details placeholder |
+| `/shipments/:id` | Shipment data, history, QR image, and trip assignment |
 | `/trips` | Active trips with create/edit/deactivate dialogs |
 | `/trips/:id` | Real trip details, editing and deactivation |
 | `/customers` | Customer CRUD with API-backed forms and delete confirmation |
@@ -86,8 +86,8 @@ shipment submission retain their existing service integrations. The duplicate
 sidebar/header/footer and their old CSS were removed. No placeholder health,
 authentication, notification, or secure-connection claims are displayed by the shell.
 
-Verification: 14 Jest/React Testing Library tests and the production build passed.
-The actual UI was also inspected in headless Edge at desktop and narrow widths.
+The Jest/React Testing Library suite contains 64 passing tests. Browser E2E
+verification is described below and in the linked test report.
 Layout tests cover nested active navigation, breadcrumbs, mobile focus/keyboard
 behavior, route selection, and resizing. A form regression test uses mocked API
 services to verify shipment submission inside the shared shell.
@@ -192,3 +192,62 @@ the UI distinguishes successful removal from failed refresh, marks displayed
 data stale and offers a GET-only refresh without repeating DELETE.
 Conflicts also require refresh. Pending requests block duplicate/overlapping trip
 actions. Readback cancels on unmount and late results cannot overwrite a new page.
+
+## End-to-end verification
+
+Install the test dependency and browser engines once:
+
+```powershell
+npm ci
+npx playwright install chromium firefox webkit
+```
+
+Run the production-build/browser/API suite with an isolated H2 database:
+
+```powershell
+npm run test:e2e
+```
+
+For real PostgreSQL, configure `smart-shipment-tracking/.env` as for local startup,
+then run from this directory:
+
+```powershell
+$env:E2E_DATABASE = "postgres"
+npm run test:e2e
+```
+
+The runner binds the frontend to `127.0.0.1:13000` and the backend to
+`127.0.0.1:18080`. A small static server serves the compiled CRA bundle and proxies
+API requests to the live backend. These ports must be free. Tests use the `/api`
+base URL. Fixture creation uses the real repositories/services, not mocked HTTP
+responses. A generated `e2e_<UUID>` schema contains the PostgreSQL fixtures and is
+explicitly removed after the run. The database user needs schema-creation rights.
+
+To override the database without editing `.env`, set `E2E_DB_URL`,
+`E2E_DB_USERNAME`, and `E2E_DB_PASSWORD`. Credentials are read inside the Java
+launcher and are not placed on command lines.
+
+Run the complete backend suite against PostgreSQL with the same isolation:
+
+```powershell
+npm run test:backend:postgres
+```
+
+The E2E run has 23 API cases and 13 browser cases repeated in four configurations:
+Chromium, Firefox, WebKit, and Pixel 7 mobile Chromium emulation. Screenshots and
+traces are retained on failure. Open the report with:
+
+```powershell
+npm run test:e2e:report
+```
+
+Raw results are in `test-results/results.json`; database/cleanup confirmation is
+in `test-results/environment.json`. Generated reports are ignored by Git.
+See [the test report](../docs/E2E_TEST_REPORT.md) for the tested flows and current
+product limitations. In particular, the loading step has no production HTTP route;
+the loaded fixture is prepared through the existing loading service.
+
+If a run is interrupted before teardown, list its orphan schemas with
+`node e2e/start-backend.cjs --list-schemas` while `E2E_DATABASE=postgres`, then
+remove the specific schema with `--drop-schema=e2e_<UUID>`. Cleanup accepts only
+the generated E2E schema name format.

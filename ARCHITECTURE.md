@@ -161,10 +161,18 @@ Tests use an in-memory H2 database in PostgreSQL mode by default. A datasource
 override can run integration tests against PostgreSQL. The concurrency and
 creation test classes also create their own temporary schemas.
 
-The suite covers customer and trip CRUD, crew membership, shipment creation and
+The backend suite covers customer and trip CRUD, crew membership, shipment creation and
 history atomicity, assignment/capacity, loading/rollback, overdue queries, allowed
 and forbidden transitions, and concurrent status updates. H2 execution is not a
 substitute for checking PostgreSQL-specific locking and SQL behavior.
+
+The Playwright suite in `frontend/e2e` runs the production frontend build against
+a live Spring Boot server. It includes HTTP API checks and browser flows in
+Chromium, Firefox, WebKit, and a mobile Chromium configuration. PostgreSQL runs
+use a generated `e2e_<UUID>` schema; teardown removes that schema. Fixture routes
+exist only on the test classpath under the `e2e` profile. Loading is prepared
+through its real service because there is no production loading HTTP route.
+See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundaries.
 
 ## Remaining work
 
@@ -173,6 +181,6 @@ substitute for checking PostgreSQL-specific locking and SQL behavior.
 - Define customer deactivation and deletion behavior for customers with shipments.
 - Add consistent API error bodies and database-conflict mapping.
 - Add employee/vehicle management, shipment search, and pagination for other lists.
-- Introduce versioned database migrations and dedicated public-tracking/QR tests.
+- Introduce versioned database migrations.
 - Add authentication and derive event actors from authenticated accounts. At
   present, callers supply an active employee ID, and account ownership is not enforced.
