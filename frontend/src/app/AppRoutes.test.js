@@ -24,6 +24,12 @@ jest.mock('../features/trips/TripDetailsPage', () => {
   const { useParams } = require('react-router-dom');
   return function TripDetailsRoute() { return <h1>Курс #{useParams().id}</h1>; };
 });
+jest.mock('../features/employees/EmployeesPage', () => {
+  return function EmployeesRoute() { return <h1>Екипаж</h1>; };
+});
+jest.mock('../features/vehicles/VehiclesPage', () => {
+  return function VehiclesRoute() { return <h1>Автопарк</h1>; };
+});
 
 function renderRoute(path) {
   return render(

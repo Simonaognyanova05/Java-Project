@@ -18,6 +18,13 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "test:e2e": "npm run build && playwright test",
+    "test:e2e:report": "playwright show-report",
+    "test:backend:postgres": "node e2e/start-backend.cjs --backend-tests",
+    "uat:start": "node uat/session.cjs start",
+    "uat:stop": "node uat/session.cjs stop",
+    "uat:status": "node uat/session.cjs status",
+    "uat:check": "node uat/check.cjs",
     "eject": "react-scripts eject"
   },
   "jest": {
@@ -42,5 +49,8 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

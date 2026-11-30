@@ -34,7 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest
 class ShipmentCapacityIntegrationTests {
-    // A new schema for this class on both H2 and PostgreSQL. Never use public.
+    // Keep each test class in its own schema.
     private static final String SCHEMA = "capacity_test_" + UUID.randomUUID().toString().replace("-", "");
 
     @DynamicPropertySource

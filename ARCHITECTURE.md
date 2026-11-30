@@ -27,9 +27,18 @@ Within each feature:
 - DTO records define the HTTP payloads. Entities are not serialized directly.
 - Mapper components perform explicit Java field mapping.
 
-Services use constructor injection. They report missing records and business
-conflicts through `ResponseStatusException`. Error responses otherwise use Spring
-MVC and Spring Boot defaults; there is no application-wide exception handler.
+Services use constructor injection and report missing records and business
+conflicts through `ResponseStatusException`. `GlobalExceptionHandler`, registered
+with `@RestControllerAdvice`, formats errors as `application/problem+json`.
+Validation responses include an `errors` map keyed by field or parameter name.
+Database and locking conflicts return 409; unexpected failures return a generic
+500 detail and are logged on the server. Framework statuses and headers, such as
+405 and `Allow`, are preserved.
+
+Services log key committed changes through `TransactionLog.afterCommit`.
+These diagnostic entries use IDs and scalar values; `TrackingEvent` remains the
+shipment's business history. Error logs use route patterns rather than raw URL
+parameters, and expected client errors are not logged separately.
 
 ## Data model
 
@@ -53,7 +62,19 @@ customers, employees, trips, and vehicles are not cascade-deleted.
 
 Trips are deactivated through the API. Customers currently use physical deletion,
 subject to database foreign keys. Shipments and tracking events have no delete
-endpoint. Employee and vehicle management endpoints are not implemented.
+endpoint. Employees and vehicles have active-only CRUD endpoints and use
+deactivation rather than physical deletion.
+
+Employee numbers and vehicle registration numbers are trimmed and normalized to
+uppercase. Optional employee emails are normalized to lowercase; blank optional
+contacts become null. Unique identifiers remain reserved after deactivation.
+Employees expose sorted active `tripIds`, so staff can navigate to their crew
+assignments. Deactivation requires removal from every active trip first and
+preserves event actors and historical trip memberships.
+
+Vehicle deactivation is rejected while any of its trips has undelivered
+shipments. Capacity edits check the reserved weight of each active trip
+individually; weights from different trips are not summed together.
 
 ## Shipment creation and history
 
@@ -107,6 +128,14 @@ Assignment and loading use `READ_COMMITTED` transactions and a shared lock order
    ascending order to avoid opposite lock ordering.
 3. Check capacity and update the shipment before committing.
 
+Assignment and loading also lock the target vehicle after the trip locks.
+Loading and status changes lock the active employee before recording the event.
+Trip create/update locks its active vehicle, and crew assignment locks the active
+employee after the trip. Vehicle/employee management locks only the resource row,
+then reads related business constraints without acquiring trip locks afterwards.
+This serializes capacity edits/deactivation with assignments without reversing
+the shipment -> trip -> vehicle -> employee order.
+
 Trip updates, deactivation, and crew changes also lock the trip row. A replacement
 vehicle must fit the reserved shipment weight. A trip with undelivered shipments
 cannot be deactivated.
@@ -124,7 +153,11 @@ not an isolated optimistic-lock race.
 |---|---|---|
 | GET / POST | `/api/customers` | List / create customers |
 | GET / PUT / DELETE | `/api/customers/{id}` | Read / update / delete a customer |
-| POST | `/api/shipments` | Create a shipment and its initial history event |
+| GET / POST | `/api/vehicles` | List active vehicles / create a vehicle |
+| GET / PUT / DELETE | `/api/vehicles/{id}` | Read / update / deactivate a vehicle |
+| GET / POST | `/api/employees` | List active employees / create an employee |
+| GET / PUT / DELETE | `/api/employees/{id}` | Read / update / deactivate an employee |
+| GET / POST | `/api/shipments` | Paginated shipment list / create a shipment and its initial history event |
 | GET | `/api/shipments/{id}` | Read a shipment |
 | PUT | `/api/shipments/{id}/trip` | Assign or change a trip |
 | PATCH | `/api/shipments/{id}/status` | Change status, except loading |
@@ -141,9 +174,21 @@ Creation returns 201 with a `Location` header. Deletion/deactivation and crew
 removal return 204. Request validation returns 400, missing resources return 404,
 and explicit business/version conflicts return 409.
 
+Swagger UI is available at `/swagger-ui/index.html`, with the generated OpenAPI
+definition at `/v3/api-docs`. Springdoc 3.1.1 targets the Spring Boot 4.1 line.
+Controller tags and operations describe business conditions, request schemas,
+201/204 success responses, and shared ProblemDetail errors. Only `/api/**` is
+documented; test fixture routes are excluded.
+
 The overdue endpoint accepts zero-based `page` and `size` from 1 to 100, with
 defaults of 0 and 20. Its JPQL query uses `expectedDeliveryAt < now`, excludes
-`DELIVERED`, and orders by deadline and ID. Other list endpoints are unpaginated.
+`DELIVERED`, and orders by deadline and ID.
+
+The general shipment list uses the same pagination limits and defaults. It
+returns `{content, page, size, totalElements, totalPages}`, ordered by ID descending.
+Optional `trackingNumber` matches a case-insensitive literal substring; `status`
+accepts a shipment enum value. The filters combine with AND. Customer, trip,
+employee, and vehicle lists are currently unpaginated.
 
 Public tracking includes the tracking number, status, creation time, expected
 delivery time, and status/timestamp history. It excludes customer contact details,
@@ -161,18 +206,25 @@ Tests use an in-memory H2 database in PostgreSQL mode by default. A datasource
 override can run integration tests against PostgreSQL. The concurrency and
 creation test classes also create their own temporary schemas.
 
-The suite covers customer and trip CRUD, crew membership, shipment creation and
+The backend suite covers customer and trip CRUD, crew membership, shipment creation and
 history atomicity, assignment/capacity, loading/rollback, overdue queries, allowed
 and forbidden transitions, and concurrent status updates. H2 execution is not a
 substitute for checking PostgreSQL-specific locking and SQL behavior.
+
+The Playwright suite in `frontend/e2e` runs the production frontend build against
+a live Spring Boot server. It includes HTTP API checks and browser flows in
+Chromium, Firefox, WebKit, and a mobile Chromium configuration. PostgreSQL runs
+use a generated `e2e_<UUID>` schema; teardown removes that schema. Fixture routes
+exist only on the test classpath under the `e2e` profile. Loading is prepared
+through its real service because there is no production loading HTTP route.
+See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundaries.
 
 ## Remaining work
 
 - Expose loading over HTTP and enforce the active-crew rule before transit.
 - Decide whether a separate delivery timestamp is needed in addition to history.
 - Define customer deactivation and deletion behavior for customers with shipments.
-- Add consistent API error bodies and database-conflict mapping.
-- Add employee/vehicle management, shipment search, and pagination for other lists.
-- Introduce versioned database migrations and dedicated public-tracking/QR tests.
+- Add pagination for other resource lists and broader shipment search fields.
+- Introduce versioned database migrations.
 - Add authentication and derive event actors from authenticated accounts. At
   present, callers supply an active employee ID, and account ownership is not enforced.

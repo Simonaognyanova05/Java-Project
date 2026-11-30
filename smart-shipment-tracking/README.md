@@ -36,12 +36,58 @@ transaction rules.
    On a Bash shell, use `./mvnw spring-boot:run`.
 
 The default port is 8080. Startup validates the existing schema. Vehicles and
-employees currently need database fixtures because their management routes are
-not implemented.
+employees can be managed through `/api/vehicles` and `/api/employees` and the
+corresponding frontend registries. Both support active-only list/read, creation,
+editing, and soft deactivation. Their fields use the existing database schema.
 
 `PUBLIC_TRACKING_BASE_URL` controls the URL placed in QR images. Its default is
 `http://localhost:8080/api/tracking`, followed by the shipment's tracking number.
 Set it to a customer-facing page URL when one is available.
+
+## Swagger and API errors
+
+After startup, open:
+
+- Swagger UI: **http://localhost:8080/swagger-ui/index.html**
+- OpenAPI JSON: **http://localhost:8080/v3/api-docs**
+- Swagger UI configuration: `http://localhost:8080/v3/api-docs/swagger-config`
+
+Swagger groups the endpoints by resource and describes their models, pagination,
+statuses, and version fields. Creation returns 201 with a `Location` header;
+deactivation/removal returns 204. Try requests using IDs and versions from the
+API's responses.
+
+Errors use `application/problem+json`. Validation messages are returned in an
+`errors` map. The frontend client exposes this map as `fieldErrors`:
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Request validation failed.",
+  "instance": "/api/shipments",
+  "errors": { "weightKg": "must not be null" }
+}
+```
+
+The standard `type` defaults to `about:blank` when omitted. Business reasons are
+preserved for 404/409 responses. Database constraints and concurrent-update
+failures map to 409; unexpected exception details are logged rather than returned.
+Restart the Java process after updating dependencies or controllers.
+
+## Logging
+
+Application logs go to the console through SLF4J:
+
+- `INFO`: committed shipment creation, trip changes, loading/status changes,
+  capacity changes, deactivations, and customer deletion.
+- `WARN`: database lock failures, with the HTTP method and route pattern.
+- `ERROR`: unexpected server failures, logged once with the exception.
+
+Business entries contain record IDs, statuses, and capacity values rather than
+contact details or tracking tokens. Success entries are deferred until commit;
+rollbacks and unchanged assignments do not produce success logs. Reads and
+routine validation/not-found/version-conflict responses have no application log.
 
 ## Tests
 
@@ -67,5 +113,13 @@ variable. The suite uses `create-drop`; the database must be dedicated to tests,
 and the user needs permission to create schemas. To run a single class, add
 `-Dtest=ShipmentCapacityIntegrationTests`, for example.
 
-The tests exercise service/persistence behavior and selected HTTP routes. Public
-tracking and QR round-trip tests are still pending.
+The tests exercise service/persistence behavior and selected HTTP routes,
+including fleet/staff CRUD, historical-link preservation, and races between
+resource deactivation/capacity edits and assignments. The Playwright suite adds
+real browser/API checks, public tracking, and QR round-trip decoding; see the
+frontend README and `../docs/E2E_TEST_REPORT.md`.
+
+`ApiContractIntegrationTests` covers validation/error bodies, conflict rollback,
+Swagger resources, and documentation coverage of every production operation.
+See [the requirements checklist](../docs/PROJECT_REQUIREMENTS.md) for the course
+requirements and the business scenario to demonstrate.

@@ -6,12 +6,15 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 import com.smartshipment.shipment.dto.AssignTripRequest;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.shipment.dto.ShipmentAssignmentResponse;
 import com.smartshipment.shipment.entity.Shipment;
 import com.smartshipment.shipment.entity.ShipmentStatus;
 import com.smartshipment.shipment.repository.ShipmentRepository;
 import com.smartshipment.trip.entity.Trip;
 import com.smartshipment.trip.repository.TripRepository;
+import com.smartshipment.vehicle.entity.Vehicle;
+import com.smartshipment.vehicle.repository.VehicleRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
@@ -20,17 +23,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ShipmentAssignmentService {
+    private static final Logger log = LoggerFactory.getLogger(ShipmentAssignmentService.class);
+
     private final ShipmentRepository shipments;
     private final TripRepository trips;
+    private final VehicleRepository vehicles;
 
-    public ShipmentAssignmentService(ShipmentRepository shipments, TripRepository trips) {
+    public ShipmentAssignmentService(ShipmentRepository shipments, TripRepository trips, VehicleRepository vehicles) {
         this.shipments = shipments;
         this.trips = trips;
+        this.vehicles = vehicles;
     }
 
     public ShipmentAssignmentResponse assign(@Positive Long shipmentId, @Valid AssignTripRequest request) {
@@ -60,18 +69,26 @@ public class ShipmentAssignmentService {
         if (target.isDeleted()) {
             throw conflict("Cannot assign a shipment to an inactive trip");
         }
-        if (target.getVehicle() == null || target.getVehicle().isDeleted()) {
+        if (target.getVehicle() == null) {
             throw conflict("Trip requires an active vehicle");
         }
+        // The vehicle lock also serializes capacity edits and deactivation across different trips.
+        Vehicle vehicle = vehicles.findActiveForUpdate(target.getVehicle().getId())
+                .orElseThrow(() -> conflict("Trip requires an active vehicle"));
         BigDecimal reservedWeight = shipments.totalAssignedWeight(target.getId());
         if (!Objects.equals(oldTripId, target.getId())) {
             reservedWeight = reservedWeight.add(shipment.getWeightKg());
         }
-        if (reservedWeight.compareTo(target.getVehicle().getCapacityKg()) > 0) {
+        if (reservedWeight.compareTo(vehicle.getCapacityKg()) > 0) {
             throw conflict("Trip capacity would be exceeded");
         }
         shipment.setTrip(target);
         shipments.flush();
+        Long newTripId = target.getId();
+        if (!Objects.equals(oldTripId, newTripId)) {
+            TransactionLog.afterCommit(() -> log.info(
+                    "Shipment trip changed: shipmentId={}, fromTripId={}, toTripId={}", shipmentId, oldTripId, newTripId));
+        }
         return ShipmentAssignmentResponse.from(shipment);
     }
 

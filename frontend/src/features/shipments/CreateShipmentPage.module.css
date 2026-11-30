@@ -201,124 +201,6 @@
 }
 
 .inlineError strong {
-  font-size: var(--font-size-sm);
-}
-
-.inlineError p {
-  margin: 3px 0 6px;
-  color: var(--color-text-muted);
-}
-
-.inlineError button {
-  padding: 0;
-  border: 0;
-  color: var(--color-primary);
-  background: transparent;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.success {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 15px;
-  padding: 11px 12px;
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-primary);
-  background: var(--color-primary-subtle);
-}
-
-.successIcon {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-}
-
-.success strong {
-  font-size: var(--font-size-sm);
-}
-
-.success p {
-  margin: 2px 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.success b {
-  color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  letter-spacing: .4px;
-  overflow-wrap: anywhere;
-}
-
-.success>button {
-  margin-left: auto;
-  border: 0;
-  color: var(--color-text-muted);
-  background: transparent;
-  font-size: 19px;
-  cursor: pointer;
-  flex-shrink: 0;
-  min-width: var(--control-height);
-  min-height: var(--control-height);
-}
-
-.infoColumn {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.infoCard {
-  padding: var(--space-5);
-}
-
-.infoIcon {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-md);
-  color: var(--color-primary);
-  background: var(--color-primary-subtle);
-  font-size: 17px;
-}
-
-.infoCard h2 {
-  margin: 13px 0 6px;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-}
-
-.infoCard>p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  line-height: 1.65;
-}
-
-.infoCard>p strong {
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-}
-
-.infoDivider {
-  height: 1px;
-  margin: 17px 0 13px;
-  background: var(--color-border);
-}
-
-.inlineError strong {
   font-size: 11px;
 }
 
@@ -376,6 +258,7 @@
   font-family: ui-monospace, monospace;
   font-size: 11px;
   letter-spacing: .4px;
+  overflow-wrap: anywhere;
 }
 
 .success>button {
@@ -385,6 +268,9 @@
   background: transparent;
   font-size: 19px;
   cursor: pointer;
+  flex-shrink: 0;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
 }
 
 .successLink {

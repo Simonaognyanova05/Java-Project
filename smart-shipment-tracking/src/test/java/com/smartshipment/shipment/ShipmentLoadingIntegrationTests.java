@@ -89,7 +89,7 @@ class ShipmentLoadingIntegrationTests {
             for (String weight : weights) {
                 Shipment shipment = shipments.saveAndFlush(new Shipment(customer, new BigDecimal(weight)));
                 assignments.assign(shipment.getId(), new AssignTripRequest(trip.getId(), 0L));
-                // Committed ACCEPTED fixtures: acceptance workflow belongs to the lifecycle module.
+                // Prepare accepted shipments directly; loading is the operation under test.
                 entityManager.createQuery("update Shipment s set s.status = :accepted where s.id = :id")
                         .setParameter("accepted", ShipmentStatus.ACCEPTED).setParameter("id", shipment.getId())
                         .executeUpdate();
@@ -185,7 +185,7 @@ class ShipmentLoadingIntegrationTests {
     void failureToPersistHistoryRollsBackShipmentStatusAndVersion() {
         Fixture fixture = fixture("100.00", "60.00");
         long shipmentId = fixture.shipmentIds().getFirst();
-        // Fail the actual history INSERT in this test's isolated schema, without mocks.
+        // Reject the history INSERT to check that the shipment update rolls back too.
         jdbc.execute("ALTER TABLE " + SCHEMA + ".tracking_events ADD CONSTRAINT reject_loading_event CHECK (new_status <> 'LOADED' OR shipment_id <> " + shipmentId + ")");
         try {
             assertThatThrownBy(() -> loading.load(shipmentId, fixture.employeeA(), 1L))

@@ -1,4 +1,4 @@
-/* Option 2: shared palette and sizing. Keep component colors here. */
+/* Shared colors, spacing, and typography. */
 :root {
   color-scheme: dark;
   --color-bg: #08131d;

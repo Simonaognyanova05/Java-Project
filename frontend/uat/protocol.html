@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UAT протокол — Smart Shipment Tracking</title>
+  <style>
+    body { max-width: 1050px; margin: 32px auto; padding: 0 18px; font: 16px/1.55 "Segoe UI",sans-serif; color: #193044; background: #f5f7fa; }
+    h1,h2,h3 { line-height: 1.25; } a { color: #006b81; } header,article,.panel { background: white; border: 1px solid #cfd9e0; border-radius: 10px; padding: 22px; margin-bottom: 18px; }
+    label { display: block; margin: 12px 0 4px; font-weight: 600; } input,select,textarea,button { font: inherit; padding: 9px; border: 1px solid #8b9dab; border-radius: 5px; }
+    input,textarea { box-sizing: border-box; width: 100%; } textarea { min-height: 90px; } button { cursor: pointer; background: #eaf5f6; margin: 8px 6px 0 0; }
+    .note { border-left: 4px solid #d39720; padding-left: 12px; } .meta { overflow-wrap: anywhere; } #summary { font-weight: 600; } .actions { position: sticky; bottom: 0; background: #f5f7fa; padding: 10px 0; }
+    article[data-result="Приет"] { border-left: 6px solid #258451; } article[data-result="Неуспешен"] { border-left: 6px solid #b13b3b; } article[data-result="Блокиран"] { border-left: 6px solid #bc8a23; }
+    @media print { body { background: white; } .actions,button { display: none; } article { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Потребителско приемателно тестване</h1>
+    <p>Smart Shipment Tracking — ръчен UAT протокол</p>
+    <p class="note">Всички сценарии започват като „Неизпълнен“. Автоматичните тестове не заменят твоето приемане. Записвай действително наблюдаваното поведение.</p>
+    <div id="metadata" class="meta"></div>
+    <label for="tester">Изпълнил тестовете</label><input id="tester" autocomplete="name" placeholder="Име на потребителя/диспечера">
+    <label for="decision">Решение за приемане</label>
+    <select id="decision"><option>Не е взето</option><option>Прието в договорения демо обхват</option><option>Прието с ограничения</option><option>Не е прието</option></select>
+    <label for="acceptanceNotes">Обобщение и договорени ограничения</label><textarea id="acceptanceNotes" placeholder="Какво е прието и какво остава за поправка/разработка?"></textarea>
+  </header>
+  <section class="panel"><h2>Тестови данни</h2><div id="data" class="meta"></div><p>Изпълнявай случаите по ред. Пази ID-тата и tracking номера от създадените от теб записи в бележките. Тестовите данни се премахват при спиране на средата.</p></section>
+  <p id="summary" aria-live="polite"></p>
+  <div id="cases"></div>
+  <section class="panel"><h2>Как се отчита дефект</h2><p>Посочи ID на случая, точните стъпки, очакван и действителен резултат, използвания запис и при възможност име на screenshot. „Блокиран“ означава, че предпоставка или функция липсва; „Неуспешен“ означава, че изпълнено действие не отговаря на очакваното.</p></section>
+  <div class="actions"><button id="export" type="button">Изтегли резултатите (JSON)</button><button id="print" type="button">Печат / Запазване като PDF</button><span id="saved" role="status"></span></div>
+  <script id="payload" type="application/json">__UAT_PAYLOAD__</script>
+  <script>
+    const payload = JSON.parse(document.getElementById('payload').textContent);
+    const { session, scenarios } = payload;
+    const key = 'smart-shipment-uat-' + session.id;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+    const results = saved.results || {};
+    const tokens = session.tokens;
+    const fill = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, token) => String(tokens[token] ?? '{{' + token + '}}'));
+    const element = (tag, text, parent) => { const node = document.createElement(tag); node.textContent = text; parent.append(node); return node; };
+    const meta = document.getElementById('metadata');
+    element('p', 'Сесия: ' + session.id + ' · версия: ' + session.revision + ' · база: ' + session.database, meta);
+    const link = element('a', 'Отвори приложението: ' + session.baseURL, meta); link.href = session.baseURL; link.target = '_blank'; link.rel = 'noopener';
+    const data = document.getElementById('data');
+    const entries = [['Автомобил (100 kg)', tokens.vehicleId], ['Основен курс', tokens.tripId], ['Празен резервен курс', tokens.emptyTripId], ['Активен служител', tokens.employeeId], ['Неактивен служител', tokens.inactiveEmployeeId], ['Клиент със свързани пратки', tokens.seedCustomerEmail], ['Клиент за успешно изтриване', tokens.removableCustomerEmail], ['Предложен имейл за нов клиент', tokens.newCustomerEmail], ['Пратка за два раздела', tokens.shipmentId], ['Тежка пратка (95 kg)', tokens.heavyShipmentId]];
+    for (const [name, value] of entries) element('p', name + ': ' + value, data);
+    for (const [name, value] of [['Номер за нов автомобил', tokens.newVehiclePlate], ['Номер за нов служител', tokens.newEmployeeNumber], ['Имейл за нов служител', tokens.newEmployeeEmail]]) element('p', name + ': ' + value, data);
+    for (const id of ['tester', 'decision', 'acceptanceNotes']) {
+      const input = document.getElementById(id); if (saved[id]) input.value = saved[id]; input.addEventListener('input', persist);
+    }
+    function persist() {
+      const result = { session, exportedAt: new Date().toISOString(), tester: document.getElementById('tester').value,
+        decision: document.getElementById('decision').value, acceptanceNotes: document.getElementById('acceptanceNotes').value, results };
+      try { localStorage.setItem(key, JSON.stringify(result)); document.getElementById('saved').textContent = 'Запазено в този браузър'; }
+      catch { document.getElementById('saved').textContent = 'Изтегли JSON, за да запазиш резултатите'; }
+      updateSummary(); return result;
+    }
+    function updateSummary() {
+      const counts = {};
+      for (const scenario of scenarios) { const state = results[scenario.id]?.status || 'Неизпълнен'; counts[state] = (counts[state] || 0) + 1; }
+      document.getElementById('summary').textContent = Object.entries(counts).map(([state, count]) => state + ': ' + count).join(' · ');
+    }
+    for (const scenario of scenarios) {
+      const article = element('article', '', document.getElementById('cases'));
+      article.id = scenario.id;
+      element('h2', scenario.id + ' · ' + scenario.title + ' (' + scenario.priority + ')', article);
+      if (scenario.depends) element('p', 'Предпоставка: ' + scenario.depends, article);
+      if (scenario.knownLimitation) element('p', 'Известно ограничение — пълният lifecycle е извън реализирания UI обхват.', article).className = 'note';
+      const list = element('ol', '', article); for (const step of scenario.steps) element('li', fill(step), list);
+      element('h3', 'Очакван резултат', article); element('p', fill(scenario.expected), article);
+      const result = results[scenario.id] ||= { status: 'Неизпълнен', actual: '' };
+      const statusId = scenario.id + '-status'; const label = element('label', 'Резултат', article); label.htmlFor = statusId;
+      const select = element('select', '', article); select.id = statusId;
+      for (const value of ['Неизпълнен', 'Приет', 'Неуспешен', 'Блокиран']) { const option = element('option', value, select); option.value = value; }
+      select.value = result.status; article.dataset.result = result.status;
+      const notesId = scenario.id + '-actual'; const notesLabel = element('label', 'Наблюдаван резултат / дефект / доказателство', article); notesLabel.htmlFor = notesId;
+      const notes = element('textarea', '', article); notes.id = notesId; notes.value = result.actual;
+      select.addEventListener('change', () => { result.status = select.value; result.checkedAt = new Date().toISOString(); article.dataset.result = select.value; persist(); });
+      notes.addEventListener('input', () => { result.actual = notes.value; persist(); });
+    }
+    document.getElementById('export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(persist(), null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'UAT-results-' + session.id + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    document.getElementById('print').addEventListener('click', () => window.print());
+    updateSummary();
+  </script>
+</body>
+</html>

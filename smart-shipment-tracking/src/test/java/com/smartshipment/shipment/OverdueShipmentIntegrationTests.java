@@ -57,7 +57,7 @@ class OverdueShipmentIntegrationTests {
         Shipment shipment = new Shipment(customer, new BigDecimal("10.00"));
         shipment.setExpectedDeliveryAt(deadline);
         shipments.saveAndFlush(shipment);
-        // Fixture setup; this does not represent the production lifecycle operation.
+        // Set the starting status directly to cover every lifecycle state in this query.
         entityManager.createQuery("update Shipment s set s.status = :status where s.id = :id")
                 .setParameter("status", status).setParameter("id", shipment.getId()).executeUpdate();
         entityManager.clear();

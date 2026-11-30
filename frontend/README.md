@@ -1,194 +1,167 @@
 # Smart Shipment Tracking frontend
 
-React SPA built with Create React App, JavaScript/JSX, and React Router.
-Shared decisions are documented in [FRONTEND_GUIDELINES.md](../FRONTEND_GUIDELINES.md).
+React application built with Create React App, JavaScript/JSX, and React Router.
 
-## Development
+## Local development
+
+From this directory:
 
 ```powershell
 npm ci
 npm start
 ```
 
-The development server runs at http://localhost:3000. The existing package.json
-proxy forwards API requests to Spring Boot at http://localhost:8080; start the
-backend separately to use shipment creation. This task does not change backend
-contracts or add backend dependencies to placeholder routes.
+Open **http://localhost:3000**. Start the backend separately on port 8080 using
+[the backend instructions](../smart-shipment-tracking/README.md). The development
+proxy forwards `/api` requests to it.
 
-## Structure
+Local frontend settings can go in `.env.local`:
 
-- `src/index.js`: CRA entry point; mounts `app/App.js`.
-- `src/app/App.js`: BrowserRouter and global style imports.
-- `src/app/AppRoutes.js`: central route definitions.
-- `src/app/navigation.js`: shared navigation labels and paths.
-- `src/features/`: feature pages, including the existing shipment creation screen.
-- `src/components/ui/`: shared presentation components.
-- `src/components/layout/`: shared AppLayout, Sidebar, Header, and SVG navigation icons.
-- `src/services/`: existing backend integration modules.
-- `src/styles/`: existing design tokens and global CSS.
-- `src/hooks/`, `src/constants/`, `src/utils/`, `src/assets/`: shared extension points.
-- `src/App.js`: compatibility re-export of `app/App.js`.
+```dotenv
+PORT=3000
+REACT_APP_API_BASE_URL=/api
+```
 
-## Routes
+Restart the development server after changing these values. `REACT_APP_*`
+settings are included in the browser bundle, so backend credentials belong in
+the backend's `.env`, not here.
 
-| URL | Current behavior |
+## Pages
+
+| Route | Purpose |
 |---|---|
-| `/` | Redirects to `/dashboard` |
-| `/dashboard` | Overview placeholder |
-| `/shipments` | Shipment workspace placeholder |
-| `/shipments/new` | Existing shipment creation form |
-| `/shipments/:id` | Shipment details placeholder |
-| `/trips` | Active trips with create/edit/deactivate dialogs |
-| `/trips/:id` | Real trip details, editing and deactivation |
-| `/customers` | Customer CRUD with API-backed forms and delete confirmation |
-| `/employees` | Crew management placeholder |
-| `/vehicles` | Fleet management placeholder |
-| Other paths | Not-found page with a recovery link |
+| `/` | Redirect to the dashboard |
+| `/dashboard` | Active trips and paginated overdue shipments |
+| `/shipments` | Shipment list with tracking/status filters and detail links |
+| `/shipments/new` | Shipment creation |
+| `/shipments/:id` | Shipment details, history, QR image, and trip assignment |
+| `/trips` | Trip list, creation, editing, and deactivation |
+| `/trips/:id` | Trip details and crew management |
+| `/customers` | Customer list, creation, editing, and deletion |
+| `/employees` | Staff registry and links to active trip assignments |
+| `/vehicles` | Fleet registry and capacity management |
 
-Placeholders are clearly labeled; they do not fetch or simulate business data.
-All routes share the Sidebar/Header/layout. Feature CRUD implementations remain separate tasks.
+All pages use the shared sidebar, header, breadcrumbs, and footer. Below 768px,
+the sidebar opens as a keyboard-accessible drawer.
 
-## Verification
+## Code layout
+
+- `src/index.js` mounts `app/App.js`.
+- `src/app/` contains routes, navigation, titles, and breadcrumbs.
+- `src/features/` contains the resource pages and their forms.
+- `src/components/ui/` contains Button, Modal, FormField, and DataTable.
+- `src/components/management/` shares the employee/vehicle registry flow.
+- `src/components/layout/` contains the application layout and navigation.
+- `src/services/` contains resource methods and the common `fetch` client.
+- `src/styles/tokens.css` defines the palette, spacing, and typography.
+- `src/utils/dateFormat.js` handles browser-local date display and form values.
+
+See [the frontend guidelines](../FRONTEND_GUIDELINES.md) and
+[shared component examples](src/components/ui/README.md) when adding a screen.
+
+## Working with records
+
+The shipment list displays 20 records per page, newest ID first. Tracking-number
+and status filters combine. Selecting a tracking number opens its details;
+assigned courses link to the trip page.
+
+Trip editing and shipment assignment send the version from the latest server
+response. Conflicts preserve the user's input and offer a reload. Trip and crew
+forms currently accept IDs; the fleet and employee registries show those IDs.
+
+Customers are deleted permanently. Trips, vehicles, and employees are deactivated.
+A vehicle with undelivered shipments cannot be deactivated, and its capacity
+cannot fall below the reserved weight of an active trip. Employees must leave
+active crews before deactivation. Historical records remain available.
+
+Requests go through `services/apiClient.js`. It parses JSON and empty responses,
+preserves HTTP status and error details, and distinguishes cancelled reads from
+network failures. Pages cancel stale reads and prevent duplicate pending writes.
+Backend errors use ProblemDetail; validation messages are exposed in `errors`
+and mapped to the client's `fieldErrors`. Swagger is served by the backend at
+`http://localhost:8080/swagger-ui/index.html`.
+
+## Unit and component tests
 
 ```powershell
-npm test -- --watchAll=false --runInBand
+npm test -- --watchAll=false
 npm run build
 ```
 
-Router tests cover the root redirect, navigation, direct URLs, dynamic IDs, and
-not-found recovery. Shipment creation is replaced by a test double only in these
-router tests, so routing checks do not depend on a running backend.
+Component tests use mocked HTTP responses. Router and layout tests substitute
+feature pages where needed, so they do not require a running backend.
 
-## Hosting
+CRA's Jest setup uses a module mapping for React Router's CommonJS export and an
+Encoding API polyfill in `setupTests.js`. The browser build uses the normal package
+exports. Test results are recorded in [the test report](../docs/E2E_TEST_REPORT.md).
 
-For production, configure the static host to return index.html for client routes
-such as /trips/17. Route /api requests to the backend before applying the SPA
-fallback. CRA's package.json proxy applies only to npm start.
+## Browser and API tests
 
-CRA uses an older Jest resolver. The package.json Jest moduleNameMapper resolves
-React Router 7's react-router/dom export to its installed CommonJS entry point;
-setupTests.js supplies the Encoding API for jsdom. These are test-environment
-compatibility settings; the browser build uses the package's normal exports.
-## Shared application layout
+Install Playwright's browsers once:
 
-AppRoutes nests every route under AppLayout with an Outlet. The layout owns the
-single main landmark, persistent desktop sidebar, header breadcrumbs, and footer.
-Sidebar navigation uses NavLink and remains active on nested feature routes.
-Header breadcrumbs and the browser title follow the current path and record ID.
+```powershell
+npx playwright install chromium firefox webkit
+```
 
-Below 768px the sidebar becomes a modal drawer. The menu button reports its expanded
-state; the drawer supports a close button, backdrop, Escape, focus trapping, focus
-restoration, scroll locking, and closing on route selection. Resizing to desktop
-restores normal navigation. A skip link leads to the main content.
+Run the production bundle against an isolated test backend with H2:
 
-CreateShipmentPage now contains its feature content only; customer fetching and
-shipment submission retain their existing service integrations. The duplicate
-sidebar/header/footer and their old CSS were removed. No placeholder health,
-authentication, notification, or secure-connection claims are displayed by the shell.
+```powershell
+npm run test:e2e
+```
 
-Verification: 14 Jest/React Testing Library tests and the production build passed.
-The actual UI was also inspected in headless Edge at desktop and narrow widths.
-Layout tests cover nested active navigation, breadcrumbs, mobile focus/keyboard
-behavior, route selection, and resizing. A form regression test uses mocked API
-services to verify shipment submission inside the shared shell.
-## Option 2 design tokens
+For PostgreSQL, configure the backend `.env`, then run:
 
-src/styles/tokens.css owns the dark navy/mint palette, semantic status colors,
-system font stack with Cyrillic support, type scale, spacing, radii, shadows,
-focus treatment, and motion duration. Component CSS Modules consume these tokens.
-Use 16px inputs/body text, 14px labels, 12px captions, and 24?32px page headings.
-The shared shell, preparation pages, and shipment creation form follow this scale.
-No external font or styling dependency is needed.
+```powershell
+$env:E2E_DATABASE = "postgres"
+npm run test:e2e
+```
 
-## Shared UI
+The frontend uses `127.0.0.1:13000` and the backend uses `127.0.0.1:18080`.
+Both ports must be free. The static test server proxies `/api` to the backend.
+PostgreSQL fixtures use a generated `e2e_<UUID>` schema, removed after the run.
+The database user needs permission to create schemas.
 
-Button, Modal, FormField, and DataTable live in src/components/ui/ and use
-the shared design tokens. See [their contracts and examples](src/components/ui/README.md).
-Shipment creation already uses Button and FormField. Modal and DataTable are
-available for the upcoming CRUD screens without adding placeholder API actions.
+`E2E_DB_URL`, `E2E_DB_USERNAME`, and `E2E_DB_PASSWORD` can override the connection
+without editing `.env`. To run the backend suite against PostgreSQL, use
+`npm run test:backend:postgres`.
 
-## API client and environment
+The browser suite covers Chromium, Firefox, WebKit, and mobile Chromium emulation.
+Open its report with `npm run test:e2e:report`. JSON results and cleanup details
+are stored in `test-results/`; screenshots and traces are retained on failure.
 
-Copy .env.example to .env.local if local overrides are needed, then restart
-npm start. PORT defaults to 3000 and REACT_APP_API_BASE_URL to /api.
-package.json already proxies development requests to http://localhost:8080.
-Run Spring Boot in a separate terminal; a stopped backend causes proxy failures.
-Frontend environment variables are public bundle configuration. Backend secrets
-remain exclusively in the backend's ignored .env. Local frontend .env files
-are ignored; .env.example is tracked.
+Loading has no production HTTP route yet, so tests that start from `LOADED`
+prepare that state through the loading service. See the test report for coverage
+and remaining application limitations.
 
-All HTTP requests go through services/apiClient.js. Services pass paths such as
-/customers (without /api) and serialize JSON bodies. apiRequest adds Accept,
-sets Content-Type for string bodies, preserves custom Headers/AbortSignal, and
-returns parsed JSON or null for empty/204/205 responses. FormData content types
-are left to the browser. This client expects JSON, not file downloads.
+If a run is interrupted, set `E2E_DATABASE=postgres` and use
+`node e2e/start-backend.cjs --list-schemas` to find its schema. Remove the specific
+schema with `--drop-schema=e2e_<UUID>`.
 
-ApiError exposes message, status, data and fieldErrors. Status 0 denotes a
-network/read failure. HTTP errors preserve their status (including 409), backend
-message/detail/title and optional validation errors. Non-JSON error bodies receive
-a generic HTTP message; malformed successful JSON is rejected. AbortError is
-passed through for silent cancellation. No request is automatically retried.
-Existing customer and shipment services use this client; customer loading is
-cancelled when the shipment form unmounts.
+## Manual acceptance testing
 
-Production builds require an /api reverse proxy, or a public absolute
-REACT_APP_API_BASE_URL with backend CORS configured for that frontend origin.
-The CRA development proxy does not apply to a production build.
+```powershell
+npm run uat:start
+npm run uat:status
+```
 
-## Customer management
+The launcher builds the frontend, starts a PostgreSQL-backed test environment,
+and prints a link and a protocol file path in Downloads. `UAT_DATABASE=h2` selects
+H2 instead. The protocol contains the test records, steps, expected outcomes, and
+fields for the user's results. It can export JSON or print to PDF.
 
-/customers now loads GET /api/customers and renders real records with the shared
-DataTable. New/edit dialogs use Modal, FormField and Button. Editing reads
-GET /api/customers/{id} before showing the form, then sends PUT; creation sends
-POST and deletion sends DELETE after explicit confirmation.
+`npm run uat:check` checks the environment and protocol in headless Chromium; it
+does not mark cases accepted. Keep the session running during manual testing.
+When finished, export the results and run `npm run uat:stop` to stop the servers
+and remove the temporary schema. Protocol files are retained.
 
-Fields follow CustomerRequest: firstName/lastName required (80 characters each),
-email required (254 characters, native email validation), phone optional (30).
-Whitespace is trimmed before submission. Successful server responses update rows;
-errors preserve input and existing records. Duplicate email (409), missing records
-(404), backend field errors, loading, empty results and retry are handled.
-Pending mutations block duplicate submission and dialog dismissal. Read requests
-are cancelled on unmount. Deletion is permanent in the current backend; database
-constraints can reject deletion of customers referenced by shipments.
+The procedure and acceptance criteria are in [the UAT plan](../docs/UAT_PLAN.md).
 
-Customer feature tests exercise real API services/client with mocked fetch;
-they do not write to a running database. Routing and layout tests substitute
-the customer page so those checks stay independent of backend requests.
+## Hosting and troubleshooting
 
-## Trip management
+A production host needs an `/api` reverse proxy and an `index.html` fallback for
+client routes such as `/trips/17`. CRA's development proxy applies only to
+`npm start`. A separate API origin also needs backend CORS configuration.
 
-/trips lists active courses. Forms create and edit routes, local departure/arrival
-dates and vehicleId; /trips/:id displays the current trip and assigned employee IDs.
-The shared Modal/Button/FormField/DataTable components follow Option 2.
-Trips are deactivated via DELETE, not permanently removed. The backend rejects
-deactivation when undelivered shipments exist.
-
-Vehicle selection currently uses an explicitly labeled ID input because there is
-no vehicle-list HTTP endpoint. Supply an existing active vehicle ID; no simulated
-fleet options are provided. Vehicle/employee CRUD and shipment assignment remain
-separate features.
-
-Creation omits expectedVersion. Editing reads the latest trip, preserves timestamp
-precision and submits its actual version. On 409, entered data stays visible and
-the user chooses when to reload; no automatic retry or overwrite occurs.
-Form lengths and schedule ordering match TripRequest. Date display uses bg-BG and
-the stated browser time zone; submitted timestamps are UTC. Reads are cancellable.
-
-Trip feature tests cover real service/client calls through mocked fetch, including
-creation, updates, zero/missing/stale versions, validation, failed/successful
-deactivation, detail links, retry and cancellation.
-
-## Trip crew management
-
-Trip details include an API-backed crew panel. Assign an existing active employee
-by ID through PUT /api/trips/{id}/employees/{employeeId}; the response replaces
-the current trip, including its version. A duplicate ID is caught locally.
-There is no employee listing/lookup HTTP endpoint, so names/options are not invented.
-
-Removing a crew member requires confirmation and sends DELETE to the same path.
-This only removes the assignment, not the employee profile. After 204, the trip
-is fetched again to obtain the authoritative crew/version. If readback fails,
-the UI distinguishes successful removal from failed refresh, marks displayed
-data stale and offers a GET-only refresh without repeating DELETE.
-Conflicts also require refresh. Pending requests block duplicate/overlapping trip
-actions. Readback cancels on unmount and late results cannot overwrite a new page.
+If a newly added API route returns 405, check whether the Java process was
+restarted. Frontend hot reload does not reload backend routes. A proxy error on
+port 3000 usually means that the backend on port 8080 is not running.

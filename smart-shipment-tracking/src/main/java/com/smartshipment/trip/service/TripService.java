@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import com.smartshipment.employee.entity.Employee;
 import com.smartshipment.employee.repository.EmployeeRepository;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.shipment.repository.ShipmentRepository;
 import com.smartshipment.shipment.entity.ShipmentStatus;
 import com.smartshipment.trip.dto.TripRequest;
@@ -23,11 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class TripService {
+    private static final Logger log = LoggerFactory.getLogger(TripService.class);
+
     private final TripRepository tripRepository;
     private final VehicleRepository vehicleRepository;
     private final EmployeeRepository employeeRepository;
@@ -90,11 +95,12 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Trip has undelivered shipments");
         }
         trip.setDeleted(true);
+        TransactionLog.afterCommit(() -> log.info("Trip deactivated: tripId={}", id));
     }
 
     public TripResponse addEmployee(@Positive Long id, @Positive Long employeeId) {
         Trip trip = getForUpdate(id);
-        Employee employee = employeeRepository.findByIdAndDeletedFalse(employeeId)
+        Employee employee = employeeRepository.findActiveForUpdate(employeeId)
                 .orElseThrow(() -> notFound("Active employee"));
         trip.addEmployee(employee);
         tripRepository.flush();
@@ -114,7 +120,7 @@ public class TripService {
     }
 
     private Vehicle getActiveVehicle(Long id) {
-        return vehicleRepository.findByIdAndDeletedFalse(id)
+        return vehicleRepository.findActiveForUpdate(id)
                 .orElseThrow(() -> notFound("Active vehicle"));
     }
 
