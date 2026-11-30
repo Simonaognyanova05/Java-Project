@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 import com.smartshipment.shipment.dto.AssignTripRequest;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.shipment.dto.ShipmentAssignmentResponse;
 import com.smartshipment.shipment.entity.Shipment;
 import com.smartshipment.shipment.entity.ShipmentStatus;
@@ -22,11 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ShipmentAssignmentService {
+    private static final Logger log = LoggerFactory.getLogger(ShipmentAssignmentService.class);
+
     private final ShipmentRepository shipments;
     private final TripRepository trips;
     private final VehicleRepository vehicles;
@@ -79,6 +84,11 @@ public class ShipmentAssignmentService {
         }
         shipment.setTrip(target);
         shipments.flush();
+        Long newTripId = target.getId();
+        if (!Objects.equals(oldTripId, newTripId)) {
+            TransactionLog.afterCommit(() -> log.info(
+                    "Shipment trip changed: shipmentId={}, fromTripId={}, toTripId={}", shipmentId, oldTripId, newTripId));
+        }
         return ShipmentAssignmentResponse.from(shipment);
     }
 

@@ -1,6 +1,8 @@
 package com.smartshipment.vehicle.service;
 
 import java.util.List;
+import java.math.BigDecimal;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.shipment.entity.ShipmentStatus;
 import com.smartshipment.shipment.repository.ShipmentRepository;
 import com.smartshipment.vehicle.dto.VehicleRequest;
@@ -18,11 +20,15 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class VehicleService {
+    private static final Logger log = LoggerFactory.getLogger(VehicleService.class);
+
     private final VehicleRepository vehicles;
     private final ShipmentRepository shipments;
     private final VehicleMapper mapper;
@@ -55,8 +61,14 @@ public class VehicleService {
         if (!shipments.findOverCapacityTripIds(id, request.capacityKg()).isEmpty()) {
             throw conflict("Vehicle capacity is lower than the weight reserved by an active trip");
         }
+        BigDecimal previousCapacity = vehicle.getCapacityKg();
         mapper.updateEntity(vehicle, request);
-        return save(vehicle);
+        VehicleResponse updated = save(vehicle);
+        if (previousCapacity.compareTo(updated.capacityKg()) != 0) {
+            TransactionLog.afterCommit(() -> log.info(
+                    "Vehicle capacity changed: vehicleId={}, fromKg={}, toKg={}", id, previousCapacity, updated.capacityKg()));
+        }
+        return updated;
     }
 
     public void delete(@NotNull @Positive Long id) {
@@ -65,6 +77,7 @@ public class VehicleService {
             throw conflict("Vehicle has undelivered shipments; move them to another vehicle before deactivation");
         }
         vehicle.setDeleted(true);
+        TransactionLog.afterCommit(() -> log.info("Vehicle deactivated: vehicleId={}", id));
     }
 
     private void checkUnique(VehicleRequest request, Long id) {

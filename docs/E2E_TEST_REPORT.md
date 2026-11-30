@@ -1,25 +1,32 @@
 # Отчет от функционалното end-to-end тестване
 
-Актуализиран: **30 ноември 2026 г.**, след добавяне на глобален exception handler
-и Swagger/OpenAPI. По-долу са запазени и предходните проверки.
+Актуализиран: **30 ноември 2026 г.**, след добавяне на глобален exception handler,
+Swagger/OpenAPI и бизнес логове. По-долу са запазени и предходните проверки.
 
 ## Текуща проверка — глобални грешки и Swagger
 
 | Проверка | Резултат |
 |---|---|
-| Backend suite с H2 | 68/68, без failures/errors/skips; успешно package |
-| Backend suite с PostgreSQL | 68/68, без failures/errors/skips |
+| Backend suite с H2 | 75/75, без failures/errors/skips; успешно package |
+| Backend suite с PostgreSQL | 75/75, без failures/errors/skips |
 | Frontend component suite | 78/78, 10 suites, последователно изпълнение |
-| Пълен Playwright suite с PostgreSQL | 110/110, без skipped/flaky/автоматични retries |
+| Пълен Playwright suite с PostgreSQL, етап Swagger | 110/110, без skipped/flaky/автоматични retries |
 | API E2E | 30/30 |
 | Chromium / Firefox / WebKit / mobile Chromium | По 20/20 браузърни случая |
 | Production frontend build | Успешен |
 
-Новите 12 `ApiContractIntegrationTests` проверяват body/path/query валидация,
+13-те `ApiContractIntegrationTests` проверяват body/path/query валидация,
 невалиден JSON, 404/409 бизнес причини, запазени данни след отказ, database/locking
 грешки, контролирани 500 отговори, 405/Allow, Swagger ресурсите и описанието на
-всяка production операция. Умишлените 500 случаи се логват от handler-а, но не
+всяка production операция, както и еднократното логване на грешките. Умишлените 500 случаи се логват от handler-а, но не
 връщат вътрешните exception messages в HTTP отговора.
+
+След добавяне на логовете са изпълнени и шест `BusinessLoggingIntegrationTests`:
+commit/rollback, повторно назначение без излишен лог, правилни ID-та при няколко
+пренасочвания, товарене и промяна на капацитет. Проверени са и липсата на контактни
+данни/tracking token в бизнес логовете и използването на route шаблон при грешки.
+Пълните 75 backend проверки минават с H2 и PostgreSQL. Playwright не е повтарян
+за промяната само в логването; последният пълен резултат е от етапа Swagger.
 
 Swagger е проверен и в реален браузър: зареждане на дефиницията, Try it out и
 успешен GET към списъка с пратки. Тестовите fixture routes са извън спецификацията.

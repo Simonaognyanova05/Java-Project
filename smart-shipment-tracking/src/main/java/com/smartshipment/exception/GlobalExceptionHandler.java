@@ -32,6 +32,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.HandlerMapping;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -120,12 +121,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             LockTimeoutException.class
     })
     public ResponseEntity<Object> lockedRecord(Exception exception, WebRequest request) {
+        log.warn("Database lock failed: endpoint={}, cause={}", endpoint(request), exception.getClass().getSimpleName());
         return error(HttpStatus.CONFLICT, "Another operation is updating this record. Reload it before trying again.", new HttpHeaders(), request);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> unexpectedError(Exception exception, WebRequest request) {
-        log.error("Request {} failed", request.getDescription(false), exception);
+        logFailure(exception, request);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", new HttpHeaders(), request);
     }
 
@@ -133,7 +135,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (status.is5xxServerError()) {
-            log.error("Request {} failed", request.getDescription(false), exception);
+            logFailure(exception, request);
             body = ProblemDetail.forStatusAndDetail(status, "An unexpected error occurred.");
         }
         return super.handleExceptionInternal(exception, body, headers, status, request);
@@ -160,6 +162,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private ResponseEntity<Object> error(HttpStatus status, String detail, HttpHeaders headers, WebRequest request) {
         return createResponseEntity(ProblemDetail.forStatusAndDetail(status, detail), headers, status, request);
+    }
+
+    private void logFailure(Exception exception, WebRequest request) {
+        log.error("Request failed: endpoint={}", endpoint(request), exception);
+    }
+
+    private String endpoint(WebRequest request) {
+        if (request instanceof ServletWebRequest servletRequest) {
+            var httpRequest = servletRequest.getRequest();
+            Object route = httpRequest.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            return httpRequest.getMethod() + " " + (route == null ? "<unmapped>" : route);
+        }
+        return "<unknown>";
     }
 
     private String message(String message) {

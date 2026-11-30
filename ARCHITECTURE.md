@@ -35,6 +35,11 @@ Database and locking conflicts return 409; unexpected failures return a generic
 500 detail and are logged on the server. Framework statuses and headers, such as
 405 and `Allow`, are preserved.
 
+Services log key committed changes through `TransactionLog.afterCommit`.
+These diagnostic entries use IDs and scalar values; `TrackingEvent` remains the
+shipment's business history. Error logs use route patterns rather than raw URL
+parameters, and expected client errors are not logged separately.
+
 ## Data model
 
 All entities use identity-generated `Long` identifiers. Times use `Instant`;

@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.smartshipment.customer.entity.Customer;
 import com.smartshipment.customer.repository.CustomerRepository;
 import com.smartshipment.employee.dto.EmployeeRequest;
+import com.smartshipment.exception.GlobalExceptionHandler;
 import com.smartshipment.shipment.dto.ShipmentRequest;
 import com.smartshipment.shipment.repository.ShipmentRepository;
 import com.smartshipment.shipment.service.ShipmentService;
@@ -44,6 +45,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.json.JsonMapper;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -160,6 +166,42 @@ class ApiContractIntegrationTests {
                     .andExpect(jsonPath("$.detail").value("An unexpected error occurred."))
                     .andReturn().getResponse().getContentAsString();
             assertThat(body).doesNotContain("private").doesNotContain("stackTrace");
+        }
+    }
+
+    @Test
+    void logsOnlyServerErrorsAndLockFailuresOnceUsingTheRoutePattern() throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        Level previousLevel = logger.getLevel();
+        boolean previousAdditivity = logger.isAdditive();
+        var captured = new ListAppender<ILoggingEvent>();
+        captured.start();
+        logger.setLevel(Level.INFO);
+        logger.setAdditive(false);
+        logger.addAppender(captured);
+        try {
+            mvc.perform(get("/__contract/failure/sensitive-token").queryParam("email", "sensitive@example.com"))
+                    .andExpect(status().isInternalServerError());
+            mvc.perform(get("/__contract/failure/server-status")).andExpect(status().isInternalServerError());
+            mvc.perform(get("/__contract/failure/lock")).andExpect(status().isConflict());
+            mvc.perform(get("/__contract/failure/integrity")).andExpect(status().isConflict());
+            mvc.perform(get("/__contract/failure/optimistic")).andExpect(status().isConflict());
+            mvc.perform(post("/api/shipments").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(get("/api/tracking/sensitive-tracking-token")).andExpect(status().isNotFound());
+            assertThat(captured.list).hasSize(3);
+            assertThat(captured.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.ERROR, Level.ERROR, Level.WARN);
+            for (var entry : captured.list) {
+                assertThat(entry.getFormattedMessage()).contains("GET /__contract/failure/{kind}")
+                        .doesNotContain("sensitive-token", "sensitive@example.com", "sensitive-tracking-token");
+            }
+            assertThat(captured.list.get(0).getThrowableProxy()).isNotNull();
+            assertThat(captured.list.get(2).getThrowableProxy()).isNull();
+        } finally {
+            logger.detachAppender(captured);
+            logger.setLevel(previousLevel);
+            logger.setAdditive(previousAdditivity);
+            captured.stop();
         }
     }
 

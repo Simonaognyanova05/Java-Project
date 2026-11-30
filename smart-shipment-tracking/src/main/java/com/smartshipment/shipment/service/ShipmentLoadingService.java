@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import com.smartshipment.employee.entity.Employee;
 import com.smartshipment.employee.repository.EmployeeRepository;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.shipment.dto.ShipmentAssignmentResponse;
 import com.smartshipment.shipment.entity.Shipment;
 import com.smartshipment.shipment.entity.ShipmentStatus;
@@ -25,11 +26,15 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ShipmentLoadingService {
+    private static final Logger log = LoggerFactory.getLogger(ShipmentLoadingService.class);
+
     private final ShipmentRepository shipments;
     private final TripRepository trips;
     private final EmployeeRepository employees;
@@ -77,6 +82,9 @@ public class ShipmentLoadingService {
         shipment.markLoaded();
         events.saveAndFlush(new TrackingEvent(shipment, ShipmentStatus.ACCEPTED, ShipmentStatus.LOADED,
                 Instant.now(clock), employee));
+        Long tripId = trip.getId();
+        TransactionLog.afterCommit(() -> log.info(
+                "Shipment loaded: shipmentId={}, tripId={}, employeeId={}", shipmentId, tripId, employeeId));
         return ShipmentAssignmentResponse.from(shipment);
     }
 

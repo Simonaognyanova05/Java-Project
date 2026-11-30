@@ -13,10 +13,15 @@ import com.smartshipment.customer.dto.CustomerResponse;
 import com.smartshipment.customer.entity.Customer;
 import com.smartshipment.customer.mapper.CustomerMapper;
 import com.smartshipment.customer.repository.CustomerRepository;
+import com.smartshipment.logging.TransactionLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Transactional
 public class CustomerService {
+	private static final Logger log = LoggerFactory.getLogger(CustomerService.class);
+
 	private final CustomerRepository customerRepository;
 	private final CustomerMapper customerMapper;
 
@@ -62,6 +67,7 @@ public class CustomerService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 					"Customer has related records and cannot be deleted", exception);
 		}
+		TransactionLog.afterCommit(() -> log.info("Customer deleted: customerId={}", id));
 	}
 
 	private Customer getCustomer(Long id) {

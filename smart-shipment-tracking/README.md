@@ -75,6 +75,20 @@ preserved for 404/409 responses. Database constraints and concurrent-update
 failures map to 409; unexpected exception details are logged rather than returned.
 Restart the Java process after updating dependencies or controllers.
 
+## Logging
+
+Application logs go to the console through SLF4J:
+
+- `INFO`: committed shipment creation, trip changes, loading/status changes,
+  capacity changes, deactivations, and customer deletion.
+- `WARN`: database lock failures, with the HTTP method and route pattern.
+- `ERROR`: unexpected server failures, logged once with the exception.
+
+Business entries contain record IDs, statuses, and capacity values rather than
+contact details or tracking tokens. Success entries are deferred until commit;
+rollbacks and unchanged assignments do not produce success logs. Reads and
+routine validation/not-found/version-conflict responses have no application log.
+
 ## Tests
 
 From this directory:

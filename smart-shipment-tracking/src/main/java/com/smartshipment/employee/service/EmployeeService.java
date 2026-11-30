@@ -1,6 +1,7 @@
 package com.smartshipment.employee.service;
 
 import java.util.List;
+import com.smartshipment.logging.TransactionLog;
 import com.smartshipment.employee.dto.EmployeeRequest;
 import com.smartshipment.employee.dto.EmployeeResponse;
 import com.smartshipment.employee.entity.Employee;
@@ -17,11 +18,15 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @Validated
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class EmployeeService {
+    private static final Logger log = LoggerFactory.getLogger(EmployeeService.class);
+
     private final EmployeeRepository employees;
     private final TripRepository trips;
     private final EmployeeMapper mapper;
@@ -60,6 +65,7 @@ public class EmployeeService {
             throw conflict("Remove the employee from active trip crews before deactivation");
         }
         employee.setDeleted(true);
+        TransactionLog.afterCommit(() -> log.info("Employee deactivated: employeeId={}", id));
     }
 
     private void checkUnique(EmployeeRequest request, Long id) {
