@@ -44,6 +44,37 @@ editing, and soft deactivation. Their fields use the existing database schema.
 `http://localhost:8080/api/tracking`, followed by the shipment's tracking number.
 Set it to a customer-facing page URL when one is available.
 
+## Swagger and API errors
+
+After startup, open:
+
+- Swagger UI: **http://localhost:8080/swagger-ui/index.html**
+- OpenAPI JSON: **http://localhost:8080/v3/api-docs**
+- Swagger UI configuration: `http://localhost:8080/v3/api-docs/swagger-config`
+
+Swagger groups the endpoints by resource and describes their models, pagination,
+statuses, and version fields. Creation returns 201 with a `Location` header;
+deactivation/removal returns 204. Try requests using IDs and versions from the
+API's responses.
+
+Errors use `application/problem+json`. Validation messages are returned in an
+`errors` map. The frontend client exposes this map as `fieldErrors`:
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Request validation failed.",
+  "instance": "/api/shipments",
+  "errors": { "weightKg": "must not be null" }
+}
+```
+
+The standard `type` defaults to `about:blank` when omitted. Business reasons are
+preserved for 404/409 responses. Database constraints and concurrent-update
+failures map to 409; unexpected exception details are logged rather than returned.
+Restart the Java process after updating dependencies or controllers.
+
 ## Tests
 
 From this directory:
@@ -73,3 +104,8 @@ including fleet/staff CRUD, historical-link preservation, and races between
 resource deactivation/capacity edits and assignments. The Playwright suite adds
 real browser/API checks, public tracking, and QR round-trip decoding; see the
 frontend README and `../docs/E2E_TEST_REPORT.md`.
+
+`ApiContractIntegrationTests` covers validation/error bodies, conflict rollback,
+Swagger resources, and documentation coverage of every production operation.
+See [the requirements checklist](../docs/PROJECT_REQUIREMENTS.md) for the course
+requirements and the business scenario to demonstrate.

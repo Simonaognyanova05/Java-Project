@@ -1,6 +1,33 @@
 # Отчет от функционалното end-to-end тестване
 
-Актуализиран: **29 ноември 2026 г.**, след реализацията на Автопарк и Екипаж.
+Актуализиран: **30 ноември 2026 г.**, след добавяне на глобален exception handler
+и Swagger/OpenAPI. По-долу са запазени и предходните проверки.
+
+## Текуща проверка — глобални грешки и Swagger
+
+| Проверка | Резултат |
+|---|---|
+| Backend suite с H2 | 68/68, без failures/errors/skips; успешно package |
+| Backend suite с PostgreSQL | 68/68, без failures/errors/skips |
+| Frontend component suite | 78/78, 10 suites, последователно изпълнение |
+| Пълен Playwright suite с PostgreSQL | 110/110, без skipped/flaky/автоматични retries |
+| API E2E | 30/30 |
+| Chromium / Firefox / WebKit / mobile Chromium | По 20/20 браузърни случая |
+| Production frontend build | Успешен |
+
+Новите 12 `ApiContractIntegrationTests` проверяват body/path/query валидация,
+невалиден JSON, 404/409 бизнес причини, запазени данни след отказ, database/locking
+грешки, контролирани 500 отговори, 405/Allow, Swagger ресурсите и описанието на
+всяка production операция. Умишлените 500 случаи се логват от handler-а, но не
+връщат вътрешните exception messages в HTTP отговора.
+
+Swagger е проверен и в реален браузър: зареждане на дефиницията, Try it out и
+успешен GET към списъка с пратки. Тестовите fixture routes са извън спецификацията.
+
+Първият пълен проход имаше един navigation timing провал във Firefox. Trace-ът
+показа незавършена навигация при следващото щракване. E2E helper-ът вече изчаква
+очаквания URL след всяка навигационна връзка. След тази синхронизация целият
+suite беше изпълнен отново: 110/110 успешни проверки с изключени автоматични retries.
 
 ## Допълнение: общ списък с пратки
 

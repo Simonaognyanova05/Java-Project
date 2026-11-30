@@ -77,6 +77,9 @@ active crews before deactivation. Historical records remain available.
 Requests go through `services/apiClient.js`. It parses JSON and empty responses,
 preserves HTTP status and error details, and distinguishes cancelled reads from
 network failures. Pages cancel stale reads and prevent duplicate pending writes.
+Backend errors use ProblemDetail; validation messages are exposed in `errors`
+and mapped to the client's `fieldErrors`. Swagger is served by the backend at
+`http://localhost:8080/swagger-ui/index.html`.
 
 ## Unit and component tests
 

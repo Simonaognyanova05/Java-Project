@@ -290,3 +290,21 @@ test('shipment list exposes new records, pagination and combined search filters'
     expect((await request.get('/api/shipments?' + query)).status()).toBe(400);
   }
 });
+
+test('OpenAPI describes production routes and live API errors use ProblemDetail', async ({ request }) => {
+  const docs = await request.get('http://127.0.0.1:18080/v3/api-docs');
+  expect(docs.status()).toBe(200);
+  const spec = await docs.json();
+  expect(spec.info.title).toBe('Smart Shipment Tracking API');
+  expect(spec.paths['/api/shipments'].post.responses['201']).toBeTruthy();
+  expect(spec.paths['/api/shipments/{id}/trip'].put.responses['409'].$ref).toContain('Conflict');
+  expect(Object.keys(spec.paths).every((path) => path.startsWith('/api/'))).toBe(true);
+  const invalid = await request.post('/api/shipments', { data: {} });
+  expect(invalid.status()).toBe(400);
+  expect(invalid.headers()['content-type']).toContain('application/problem+json');
+  const problem = await invalid.json();
+  expect(problem).toMatchObject({ status: 400, instance: '/api/shipments', detail: 'Request validation failed.' });
+  expect(problem.errors.customerId).toBeTruthy();
+  const missing = await request.get('/api/shipments/999999999');
+  expect(await missing.json()).toMatchObject({ status: 404, detail: 'Shipment not found' });
+});

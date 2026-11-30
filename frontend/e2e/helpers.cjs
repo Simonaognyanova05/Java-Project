@@ -39,6 +39,9 @@ async function navigate(page, name) {
     await page.getByRole('button', { name: 'Отвори навигацията' }).click();
     navigation = page.getByRole('dialog', { name: 'Основно меню' });
   }
-  await navigation.getByRole('link', { name, exact: true }).click();
+  const link = navigation.getByRole('link', { name, exact: true });
+  const href = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL((url) => url.pathname === new URL(href, page.url()).pathname);
 }
 module.exports = { test, expect, unique, shipmentBody, tripBody, createShipment, createTrip, navigate };

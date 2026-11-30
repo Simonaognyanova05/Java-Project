@@ -358,3 +358,14 @@ test('shipment list supports tracking/status filters, reset and real pagination'
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(20);
   await expect(page.getByRole('link', { name: first, exact: true })).toBeVisible();
 });
+
+test('OpenAPI Swagger UI renders the definition and executes a live read request', async ({ page }) => {
+  await page.goto('http://127.0.0.1:18080/swagger-ui/index.html');
+  await expect(page.locator('.swagger-ui .info .title')).toContainText('Smart Shipment Tracking API');
+  const listing = page.locator('.opblock-get').filter({ has: page.locator('[data-path="/api/shipments"]') });
+  await listing.locator('.opblock-summary').click();
+  await listing.getByRole('button', { name: 'Try it out', exact: true }).click();
+  await listing.getByRole('button', { name: 'Execute', exact: true }).click();
+  await expect(listing.locator('.live-responses-table')).toContainText('200');
+  await expect(listing.locator('.live-responses-table')).toContainText('totalElements');
+});

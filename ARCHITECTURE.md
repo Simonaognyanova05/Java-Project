@@ -27,9 +27,13 @@ Within each feature:
 - DTO records define the HTTP payloads. Entities are not serialized directly.
 - Mapper components perform explicit Java field mapping.
 
-Services use constructor injection. They report missing records and business
-conflicts through `ResponseStatusException`. Error responses otherwise use Spring
-MVC and Spring Boot defaults; there is no application-wide exception handler.
+Services use constructor injection and report missing records and business
+conflicts through `ResponseStatusException`. `GlobalExceptionHandler`, registered
+with `@RestControllerAdvice`, formats errors as `application/problem+json`.
+Validation responses include an `errors` map keyed by field or parameter name.
+Database and locking conflicts return 409; unexpected failures return a generic
+500 detail and are logged on the server. Framework statuses and headers, such as
+405 and `Allow`, are preserved.
 
 ## Data model
 
@@ -165,6 +169,12 @@ Creation returns 201 with a `Location` header. Deletion/deactivation and crew
 removal return 204. Request validation returns 400, missing resources return 404,
 and explicit business/version conflicts return 409.
 
+Swagger UI is available at `/swagger-ui/index.html`, with the generated OpenAPI
+definition at `/v3/api-docs`. Springdoc 3.1.1 targets the Spring Boot 4.1 line.
+Controller tags and operations describe business conditions, request schemas,
+201/204 success responses, and shared ProblemDetail errors. Only `/api/**` is
+documented; test fixture routes are excluded.
+
 The overdue endpoint accepts zero-based `page` and `size` from 1 to 100, with
 defaults of 0 and 20. Its JPQL query uses `expectedDeliveryAt < now`, excludes
 `DELIVERED`, and orders by deadline and ID.
@@ -209,7 +219,6 @@ See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundarie
 - Expose loading over HTTP and enforce the active-crew rule before transit.
 - Decide whether a separate delivery timestamp is needed in addition to history.
 - Define customer deactivation and deletion behavior for customers with shipments.
-- Add consistent API error bodies and database-conflict mapping.
 - Add pagination for other resource lists and broader shipment search fields.
 - Introduce versioned database migrations.
 - Add authentication and derive event actors from authenticated accounts. At
