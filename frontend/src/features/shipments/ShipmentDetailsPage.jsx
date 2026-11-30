@@ -287,6 +287,7 @@ function ShipmentDetailsPage() {
                 ) : <div className={styles.qrUnavailable}>QR кодът не може да бъде зареден.</div>}
                 <p>Сканирайте кода, за да отворите проследяването.</p>
                 <div className={styles.qrNumber}>{shipment.trackingNumber}</div>
+                <Link to={`/tracking/${encodeURIComponent(shipment.trackingNumber)}`}>Отвори клиентското проследяване →</Link>
               </section>
               <section className={styles.tipCard}>
                 <span className={styles.tipIcon} aria-hidden="true">i</span>

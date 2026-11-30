@@ -40,9 +40,24 @@ the backend's `.env`, not here.
 | `/customers` | Customer list, creation, editing, and deletion |
 | `/employees` | Staff registry and links to active trip assignments |
 | `/vehicles` | Fleet registry and capacity management |
+| `/tracking` | Public tracking-number search |
+| `/tracking/:trackingNumber` | Public delivery status, dates, and event history |
 
-All pages use the shared sidebar, header, breadcrumbs, and footer. Below 768px,
+Management pages use the shared sidebar, header, breadcrumbs, and footer. Below 768px,
 the sidebar opens as a keyboard-accessible drawer.
+
+Public tracking has its own responsive layout. It uses only the public tracking
+API and shows no recipient, contact, address, employee, or internal assignment
+details. The page offers manual search and refresh; scanning a QR code opens the
+same page without changing shipment state.
+
+Set `PUBLIC_TRACKING_BASE_URL=http://localhost:3000/tracking` in the backend's
+`.env` and restart Java to generate QR links to this UI. For a phone on the same
+network, replace localhost with the computer's LAN IP (for example,
+`http://192.168.1.10:3000/tracking`) and make the frontend reachable at that address.
+Keep `/api` proxied to the backend. A production host must also return `index.html`
+for direct `/tracking/:trackingNumber` visits. Existing printed QR codes retain
+the address encoded when generated.
 
 ## Code layout
 
@@ -118,6 +133,8 @@ npm run test:e2e
 
 The frontend uses `127.0.0.1:13000` and the backend uses `127.0.0.1:18080`.
 Both ports must be free. The static test server proxies `/api` to the backend.
+`E2E_FRONTEND_PORT` and `E2E_BACKEND_PORT` select alternate ports when a UAT
+session is already running.
 PostgreSQL fixtures use a generated `e2e_<UUID>` schema, removed after the run.
 The database user needs permission to create schemas.
 

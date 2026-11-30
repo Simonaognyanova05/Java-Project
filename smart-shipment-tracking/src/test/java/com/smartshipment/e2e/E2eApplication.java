@@ -58,13 +58,14 @@ public class E2eApplication {
             if (result != 0) System.exit(result);
             return;
         }
-        System.setProperty("server.port", "18080");
+        System.setProperty("server.port", System.getenv().getOrDefault("E2E_BACKEND_PORT", "18080"));
         System.setProperty("server.address", "127.0.0.1");
         System.setProperty("spring.profiles.active", "e2e");
         System.setProperty("spring.jpa.hibernate.ddl-auto", "create-drop");
         System.setProperty("spring.jpa.properties.hibernate.default_schema", schema);
         System.setProperty("spring.jpa.properties.hibernate.hbm2ddl.create_namespaces", "true");
-        System.setProperty("app.public-tracking-base-url", "http://127.0.0.1:13000/api/tracking");
+        System.setProperty("app.public-tracking-base-url", "http://127.0.0.1:"
+                + System.getenv().getOrDefault("E2E_FRONTEND_PORT", "13000") + "/tracking");
         System.setProperty("logging.level.root", "ERROR");
         System.out.println("E2E database=" + (postgres ? "PostgreSQL" : "H2") + ", schema=" + schema);
         SpringApplication.run(new Class<?>[] { SmartShipmentTrackingApplication.class, E2eFixtures.class }, args);

@@ -10,6 +10,8 @@ and [ARCHITECTURE.md](ARCHITECTURE.md) for the backend contracts.
 `src/index.js` mounts `app/App.js`. Routes live in `app/AppRoutes.js` under the
 shared `AppLayout`. The layout owns the sidebar, header, footer, and main landmark;
 feature pages provide only their own content.
+Public `/tracking` routes sit outside this layout and own their header, main,
+and footer, without the dispatch navigation.
 
 | Directory | Contents |
 |---|---|

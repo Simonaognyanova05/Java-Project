@@ -1,5 +1,47 @@
 const { test, expect, unique, createTrip, createShipment, tripBody, navigate } = require('./helpers.cjs');
 
+test('public tracking opens the QR destination, refreshes and supports manual search', async ({ page, request, fixture }) => {
+  const qr = await request.get(`/api/shipments/${fixture.shipment.id}/qr-code`);
+  const decoded = await request.post('/__e2e/decode-qr', {
+    data: await qr.body(), headers: { 'Content-Type': 'image/png' },
+  });
+  const { text } = await decoded.json();
+  await page.goto(text);
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'История на пратката' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Основна навигация' })).toHaveCount(0);
+  const shipment = await (await request.get(`/api/shipments/${fixture.shipment.id}`)).json();
+  const accepted = await request.patch(`/api/shipments/${shipment.id}/status`, {
+    data: { status: 'ACCEPTED', employeeId: fixture.employeeId, expectedVersion: shipment.version },
+  });
+  expect(accepted.status()).toBe(200);
+  await page.getByRole('button', { name: 'Обнови', exact: true }).click();
+  await expect(page.getByText('Пратката е приета и се подготвя за транспорт.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Пратката е приета и се подготвя за транспорт.')).toBeVisible();
+  const body = await page.locator('body').innerText();
+  expect(body).not.toContain('Мария E2E');
+  expect(body).not.toContain(fixture.customer.email);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Smart Shipment Tracking' }).click();
+  await page.getByLabel('Tracking номер').fill(fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Проследи', exact: true }).click();
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+});
+
+test('public tracking recovers from missing numbers and temporary server errors', async ({ page, fixture }) => {
+  await page.goto('/tracking/missing');
+  await expect(page.getByRole('alert')).toContainText('Не е намерена пратка');
+  await page.route('**/api/tracking/' + fixture.shipment.trackingNumber,
+    (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await page.getByLabel('Tracking номер').fill(fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Проследи', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('временно не е достъпно');
+  await page.unroute('**/api/tracking/' + fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Опитай отново' }).click();
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+});
+
 test('all navigation routes, shared layout and unknown-route recovery', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible();

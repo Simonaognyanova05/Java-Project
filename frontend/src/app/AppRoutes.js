@@ -10,10 +10,13 @@ import EmployeesPage from '../features/employees/EmployeesPage';
 import VehiclesPage from '../features/vehicles/VehiclesPage';
 import NotFoundPage from './NotFoundPage';
 import AppLayout from '../components/layout/AppLayout';
+import PublicTrackingPage from '../features/tracking/PublicTrackingPage';
 
 export default function AppRoutes() {
   return (
     <Routes>
+      <Route path="/tracking" element={<PublicTrackingPage />} />
+      <Route path="/tracking/:trackingNumber" element={<PublicTrackingPage />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />

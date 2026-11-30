@@ -41,8 +41,13 @@ corresponding frontend registries. Both support active-only list/read, creation,
 editing, and soft deactivation. Their fields use the existing database schema.
 
 `PUBLIC_TRACKING_BASE_URL` controls the URL placed in QR images. Its default is
-`http://localhost:8080/api/tracking`, followed by the shipment's tracking number.
-Set it to a customer-facing page URL when one is available.
+`http://localhost:3000/tracking`, followed by the shipment's tracking number.
+This opens the public frontend page, which reads `/api/tracking/{trackingNumber}`.
+If an existing `.env` overrides this value with `/api/tracking`, update it to the
+frontend `/tracking` address and restart Java. For phone access, use the computer's
+LAN IP or a public hostname instead of localhost; the frontend and its API proxy
+must be reachable from the phone. QR images are generated on demand; previously
+printed codes keep their old URL.
 
 ## Swagger and API errors
 

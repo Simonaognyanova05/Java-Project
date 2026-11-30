@@ -194,6 +194,10 @@ Public tracking includes the tracking number, status, creation time, expected
 delivery time, and status/timestamp history. It excludes customer contact details,
 addresses, and employee details. QR images are generated on demand; the base URL
 is configured through `app.public-tracking-base-url`.
+The default QR destination is the frontend at `http://localhost:3000/tracking`,
+with the tracking number appended. Public `/tracking` and `/tracking/:trackingNumber`
+pages sit outside the management layout and read only `/api/tracking/{trackingNumber}`.
+They support manual lookup and refresh without changing shipment state.
 
 ## Persistence and testing
 

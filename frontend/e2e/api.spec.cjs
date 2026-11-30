@@ -174,7 +174,7 @@ test('QR endpoint returns a decodable PNG with the public tracking URL', async (
   const png = await response.body();
   expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   const decoded = await request.post('/__e2e/decode-qr', { data: png, headers: { 'Content-Type': 'image/png' } });
-  expect(await decoded.json()).toEqual({ text: 'http://127.0.0.1:13000/api/tracking/' + fixture.shipment.trackingNumber });
+  expect(await decoded.json()).toEqual({ text: `http://127.0.0.1:${process.env.E2E_FRONTEND_PORT || '13000'}/tracking/` + fixture.shipment.trackingNumber });
 });
 
 test('overdue query supports pagination and validates its limits', async ({ request }) => {

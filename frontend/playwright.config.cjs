@@ -1,4 +1,6 @@
 const { defineConfig, devices } = require('@playwright/test');
+const frontendPort = process.env.E2E_FRONTEND_PORT || '13000';
+const backendPort = process.env.E2E_BACKEND_PORT || '18080';
 
 module.exports = defineConfig({
   testDir: './e2e',
@@ -10,7 +12,7 @@ module.exports = defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
   use: {
-    baseURL: 'http://127.0.0.1:13000',
+    baseURL: `http://127.0.0.1:${frontendPort}`,
     locale: 'bg-BG',
     timezoneId: 'Europe/Sofia',
     trace: 'retain-on-failure',
@@ -26,7 +28,7 @@ module.exports = defineConfig({
   webServer: [
     {
       command: 'node e2e/start-backend.cjs',
-      url: 'http://127.0.0.1:18080/__e2e/health',
+      url: `http://127.0.0.1:${backendPort}/__e2e/health`,
       timeout: 180000,
       reuseExistingServer: false,
       stdout: 'ignore',
@@ -34,7 +36,7 @@ module.exports = defineConfig({
     },
     {
       command: 'node e2e/serve-build.cjs',
-      url: 'http://127.0.0.1:13000',
+      url: `http://127.0.0.1:${frontendPort}`,
       timeout: 30000,
       reuseExistingServer: false,
     },
