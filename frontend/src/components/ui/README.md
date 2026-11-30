@@ -1,6 +1,6 @@
 # Shared UI components
 
-These components use Option 2 tokens and have no API dependencies.
+These components use the shared design tokens and have no API dependencies.
 Import each component directly from components/ui/ComponentName.
 Visible default labels are Bulgarian; documentation is English.
 
@@ -86,8 +86,6 @@ filters and pagination and pass the current rows.
   ]} />
 ```
 
-Button and FormField are already used by the shipment creation page. Modal and
-DataTable are ready for upcoming CRUD screens; no mock CRUD or production demo
-route is introduced. SharedUi.test.jsx covers behavior, accessible associations,
-table states/actions and modal lifecycle. The existing form regression test
-continues to verify the backend payload through mocked services.
+The resource pages use these components for forms, confirmation dialogs, and
+lists. `SharedUi.test.jsx` covers field associations, table states, button actions,
+and the modal lifecycle. Feature tests cover the requests made from each page.

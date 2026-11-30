@@ -49,7 +49,7 @@ public class ShipmentLoadingService {
 
     public ShipmentAssignmentResponse load(@NotNull @Positive Long shipmentId,
             @NotNull @Positive Long employeeId, @NotNull @PositiveOrZero Long expectedVersion) {
-        // Same shared locking protocol as assignment: shipment, then trip.
+        // Lock order: shipment -> trip -> vehicle -> employee.
         Shipment shipment = shipments.findForUpdate(shipmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Shipment not found"));
         if (!Objects.equals(shipment.getVersion(), expectedVersion)) {

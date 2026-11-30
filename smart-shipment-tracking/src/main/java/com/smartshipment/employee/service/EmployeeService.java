@@ -27,7 +27,9 @@ public class EmployeeService {
     private final EmployeeMapper mapper;
 
     public EmployeeService(EmployeeRepository employees, TripRepository trips, EmployeeMapper mapper) {
-        this.employees = employees; this.trips = trips; this.mapper = mapper;
+        this.employees = employees;
+        this.trips = trips;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
@@ -69,8 +71,9 @@ public class EmployeeService {
     }
 
     private EmployeeResponse save(Employee employee) {
-        try { return mapper.toResponse(employees.saveAndFlush(employee)); }
-        catch (DataIntegrityViolationException exception) {
+        try {
+            return mapper.toResponse(employees.saveAndFlush(employee));
+        } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Employee number or email already exists", exception);
         }
     }

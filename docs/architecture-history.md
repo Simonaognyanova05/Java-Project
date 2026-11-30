@@ -459,9 +459,9 @@ smart-shipment-tracking/database/create_vehicles_and_locations.sql in pgAdmin
 against smart_shipment_tracking. It creates both tables in a transaction. It is
 a manual setup script, not an automatically applied migration.
 
-This step adds the entities only. Vehicle and Location repositories, DTOs,
-controllers, and Trip relationships are outside this step. Trip currently retains
-its text origin and destination fields.
+Vehicle and Location were initially added as standalone entities. Their API
+layers and relationships were planned separately. Trip kept its text origin and
+destination fields.
 ## 18. Trip management implementation
 
 TripController exposes GET/POST /api/trips, GET/PUT/DELETE /api/trips/{id},
@@ -487,10 +487,9 @@ vehicle_id foreign key, preserving existing trips. New API creates and updates
 require an active vehicle. Vehicles and employees currently need to be created
 in the database; their management endpoints are not implemented yet.
 
-At the time of the TripController step, shipment assignment, capacity enforcement, and rejection of trip changes serving
-undelivered shipments require the upcoming Shipment integration. They are not
-implemented by this step. Location remains standalone and route endpoints are
-still text fields.
+The first TripController implementation preceded shipment assignment and capacity
+checks. Protection for trips with undelivered shipments was added with the Shipment
+module. Location remained standalone, and route endpoints used text fields.
 ## 19. Shipment assignment implementation
 
 PUT /api/shipments/{id}/trip accepts tripId and expectedVersion. It returns the
@@ -507,17 +506,15 @@ not yet loaded. Repeating the same assignment does not count the weight twice.
 Trip updates check the replacement vehicle capacity under the same trip lock;
 trip deactivation rejects undelivered assigned shipments.
 
-The repository previously had no Shipment module. A minimal transport model now
-provides id, UUID trackingNumber, customer, optional trip, status, weightKg,
-createdAt, and version. Run database/create_shipments.sql manually against
-smart_shipment_tracking before restart. This is not the full planned Shipment
-module: creation endpoints, initial TrackingEvent, status transitions, expected
-delivery fields, addresses, QR generation, and public tracking remain separate
-work. The constructor is a persistence foundation, not a completed shipment
-creation business operation. Assignment does not change status or create a
-status event. Existing or externally created shipment records can be assigned.
+The initial Shipment model contained id, UUID trackingNumber, customer, optional
+trip, status, weightKg, createdAt, and version. Its schema was added through
+database/create_shipments.sql. Creation endpoints, initial history, lifecycle
+transitions, delivery fields, addresses, QR generation, and public tracking came
+later. At this stage, records were constructed directly for assignment. Assignment
+did not change status or create an event.
 
-Assignment and rejection scenarios are integration-tested with H2. PostgreSQL capacity concurrency verification is documented in section 20. Loading remains a separate task.
+Assignment and rejection scenarios were first tested with H2. Section 20 records
+the PostgreSQL concurrency checks; loading was implemented afterwards.
 ## 20. Transactional capacity verification
 
 Shipment assignment and trip modification transactions explicitly use
@@ -544,7 +541,7 @@ directory with local credentials configured in .env:
 This test class generates a unique capacity_test_<UUID> schema, creates its own
 tables, and drops them on context shutdown. It does not use public for test data.
 The database user needs permission to create schemas. Docker is not required.
-No application schema changes or additional manual SQL are needed for this step.
+The concurrency test itself required no changes to the application schema.
 
 This verifies concurrent assignment/reassignment capacity protection. Shipment
 loading, status/history changes, and their integration test are separate tasks.
@@ -573,7 +570,7 @@ Integration tests use a fixed Clock and cover all undelivered statuses, exclusio
 of delivered/future/equal-time/missing-deadline shipments, stable ordering,
 pagination, empty results, and invalid page sizes. The future shipment creation
 API should require a future deadline; existing constructor-based fixtures remain
-compatible. No deadline update API is added in this step.
+compatible. A deadline-update API was not part of the overdue query implementation.
 ## 22. Concurrent loading integration test
 
 ShipmentLoadingService.load(shipmentId, employeeId, expectedVersion) implements
@@ -611,12 +608,10 @@ in pgAdmin against smart_shipment_tracking. The application now maps tracking_ev
 and ddl-auto=validate requires that table. No changes to existing shipment rows
 are needed.
 
-This step adds a service-level loading operation and its integration tests, not
-a loading HTTP endpoint. Acceptance, other lifecycle transitions, the initial
-CREATED event, and the complete tracking API remain separate lifecycle work.
-The test prepares ACCEPTED fixtures directly rather than claiming to test those
-unimplemented operations. The 409 behavior is verified at the service boundary;
-an HTTP mapping test belongs with the future status controller.
+Loading was implemented as a service operation before an HTTP route was available.
+Its tests prepared ACCEPTED fixtures directly and checked 409 conflicts at the
+service boundary. Acceptance, the remaining transitions, initial CREATED events,
+and tracking endpoints were separate lifecycle work at that point.
 ## 23. PR #4 local merge resolution
 
 The develop branch was reconciled with main. Main remains the canonical contract
@@ -670,8 +665,8 @@ ShipmentCreationIntegrationTests covers creation/history atomicity, generated
 tracking numbers, request validation, the protected legacy assignment route,
 metadata persistence, and the inverse crew relationship. It uses a generated
 pr4_test_<UUID> schema like the loading and capacity tests. All 27 tests passed
-with an isolated H2 database during merge verification. Production credentials
-remain in the ignored .env file. No remote publication is part of this merge.
+with an isolated H2 database during merge verification. Connection settings are
+kept in the ignored .env file.
 Post-merge verification also passed 11 PostgreSQL 18.6 integration tests across
 ShipmentCreationIntegrationTests, ShipmentCapacityIntegrationTests, and
 ShipmentLoadingIntegrationTests in isolated schemas; no public data was changed.

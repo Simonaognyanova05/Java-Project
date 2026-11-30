@@ -9,7 +9,7 @@ import java.sql.DriverManager;
 import com.smartshipment.SmartShipmentTrackingApplication;
 import org.springframework.boot.SpringApplication;
 
-/** Standalone test server: never included in the production artifact. */
+/** Starts the backend used by browser tests and UAT sessions. */
 public class E2eApplication {
     public static void main(String[] args) throws Exception {
         String schema = "e2e_" + UUID.randomUUID().toString().replace("-", "");

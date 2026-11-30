@@ -28,7 +28,9 @@ public class VehicleService {
     private final VehicleMapper mapper;
 
     public VehicleService(VehicleRepository vehicles, ShipmentRepository shipments, VehicleMapper mapper) {
-        this.vehicles = vehicles; this.shipments = shipments; this.mapper = mapper;
+        this.vehicles = vehicles;
+        this.shipments = shipments;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +49,7 @@ public class VehicleService {
     }
 
     public VehicleResponse update(@NotNull @Positive Long id, @NotNull @Valid VehicleRequest request) {
-        // Vehicle mutations take only the vehicle lock; never acquire a trip lock afterwards.
+        // Taking a trip lock here would reverse assignment's trip -> vehicle order.
         Vehicle vehicle = vehicles.findActiveForUpdate(id).orElseThrow(this::notFound);
         checkUnique(request, id);
         if (!shipments.findOverCapacityTripIds(id, request.capacityKg()).isEmpty()) {
@@ -72,8 +74,9 @@ public class VehicleService {
     }
 
     private VehicleResponse save(Vehicle vehicle) {
-        try { return mapper.toResponse(vehicles.saveAndFlush(vehicle)); }
-        catch (DataIntegrityViolationException exception) {
+        try {
+            return mapper.toResponse(vehicles.saveAndFlush(vehicle));
+        } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration number already exists", exception);
         }
     }
