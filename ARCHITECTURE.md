@@ -7,7 +7,7 @@ shipments. Staff create shipments, assign them to trips, and record status
 changes. Customers can look up a limited shipment history by tracking number.
 
 The application uses Java 21, Spring Boot 4.1.1, Spring Data JPA, Bean Validation,
-PostgreSQL, and ZXing for QR images. Maven Wrapper is included.
+PostgreSQL, Spring Security, and ZXing for QR images. Maven Wrapper is included.
 
 This document describes the current implementation. Setup instructions are in
 [the backend README](smart-shipment-tracking/README.md); the original design and
@@ -39,6 +39,24 @@ Services log key committed changes through `TransactionLog.afterCommit`.
 These diagnostic entries use IDs and scalar values; `TrackingEvent` remains the
 shipment's business history. Error logs use route patterns rather than raw URL
 parameters, and expected client errors are not logged separately.
+
+## Authentication
+
+`security` configures one in-memory admin from the required `ADMIN_USERNAME` and
+`ADMIN_PASSWORD` backend settings. The password is BCrypt-encoded at startup.
+Spring Security requires `ROLE_ADMIN` for management endpoints and Swagger.
+Public tracking and the session bootstrap remain available without login.
+
+Authentication uses a server-side session and an HttpOnly cookie. Login rotates
+the session ID; logout invalidates it. The configured idle timeout is 30 minutes.
+Spring's SPA CSRF support uses `XSRF-TOKEN` and the `X-XSRF-TOKEN` header for writes,
+including login and logout. Security filters return JSON 401/403 errors.
+
+The frontend's `AuthProvider` checks the session, `RequireAdmin` guards management
+routes, and `/login` returns the user to the requested internal page. The header
+provides logout. API 401 responses clear the frontend's authenticated state.
+Credentials and session IDs are not stored in localStorage. Public tracking has
+its own unguarded routes. Account identity is not yet linked to an Employee.
 
 ## Data model
 
@@ -230,5 +248,5 @@ See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundarie
 - Define customer deactivation and deletion behavior for customers with shipments.
 - Add pagination for other resource lists and broader shipment search fields.
 - Introduce versioned database migrations.
-- Add authentication and derive event actors from authenticated accounts. At
-  present, callers supply an active employee ID, and account ownership is not enforced.
+- Link event actors to authenticated accounts. At present, callers supply an
+  active employee ID; the configured admin is not tied to an employee record.

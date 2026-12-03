@@ -8,7 +8,8 @@ transaction rules.
 
 1. Install JDK 21 and PostgreSQL. Maven Wrapper is included.
 2. In this directory, copy `.env.example` to `.env` and fill in your database
-   connection settings. The file uses `KEY=value` syntax without surrounding quotes.
+   connection settings, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`. The file uses
+   `KEY=value` syntax without surrounding quotes.
 3. Create a database named `smart_shipment_tracking` (or change `DB_URL` to match
    your database).
 4. For a **new, empty database**, apply the SQL scripts in this order:
@@ -49,9 +50,36 @@ LAN IP or a public hostname instead of localhost; the frontend and its API proxy
 must be reachable from the phone. QR images are generated on demand; previously
 printed codes keep their old URL.
 
+## Admin login
+
+Open the frontend at **http://localhost:3000/login** and use the credentials from
+the backend's `.env`. Both admin settings are required; there is no default
+production password or public registration. Restart Java after changing them.
+The configured password is BCrypt-encoded when the in-memory admin account is
+created. No user table or database migration is needed.
+
+Spring Security protects all management endpoints, QR generation, and Swagger.
+Only `GET /api/tracking/{trackingNumber}` and the session bootstrap are public.
+Login creates a server-side session with an HttpOnly `JSESSIONID` cookie; logout
+invalidates it. The idle timeout is 30 minutes. Use HTTPS and
+`SESSION_COOKIE_SECURE=true` when hosting the application over HTTPS.
+
+| Endpoint | Contract |
+|---|---|
+| `GET /api/auth/session` | Returns `{authenticated, username}` and initializes the CSRF cookie |
+| `POST /api/auth/login` | Form-encoded `username` and `password`; 204 on success, 401 for invalid credentials |
+| `POST /api/auth/logout` | Invalidates the session; returns 204 |
+
+All writes, including login/logout, require CSRF protection. Send the value of
+the `XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; fetch the session endpoint before login
+and after authentication to obtain the current token. The frontend handles this
+automatically. Anonymous management reads return 401, while missing/invalid CSRF
+tokens return 403. Security failures also use `application/problem+json`.
+
 ## Swagger and API errors
 
-After startup, open:
+After startup, log in through the frontend, then open the backend using the same
+hostname (for example, localhost on both ports):
 
 - Swagger UI: **http://localhost:8080/swagger-ui/index.html**
 - OpenAPI JSON: **http://localhost:8080/v3/api-docs**

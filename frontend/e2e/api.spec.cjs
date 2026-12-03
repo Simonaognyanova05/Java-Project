@@ -292,7 +292,7 @@ test('shipment list exposes new records, pagination and combined search filters'
 });
 
 test('OpenAPI describes production routes and live API errors use ProblemDetail', async ({ request }) => {
-  const docs = await request.get('http://127.0.0.1:18080/v3/api-docs');
+  const docs = await request.get(`http://127.0.0.1:${process.env.E2E_BACKEND_PORT || '18080'}/v3/api-docs`);
   expect(docs.status()).toBe(200);
   const spec = await docs.json();
   expect(spec.info.title).toBe('Smart Shipment Tracking API');

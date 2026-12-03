@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Transactional
 class TripCrudIntegrationTests {
     @Autowired private MockMvc mockMvc;

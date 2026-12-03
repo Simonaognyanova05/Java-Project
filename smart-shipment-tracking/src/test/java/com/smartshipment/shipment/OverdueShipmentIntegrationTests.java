@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Import(OverdueShipmentIntegrationTests.FixedClockConfiguration.class)
 @Transactional
 class OverdueShipmentIntegrationTests {

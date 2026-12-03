@@ -53,6 +53,7 @@ import org.slf4j.LoggerFactory;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @ActiveProfiles("api-contract")
 @Import(ApiContractIntegrationTests.FailureController.class)
 class ApiContractIntegrationTests {

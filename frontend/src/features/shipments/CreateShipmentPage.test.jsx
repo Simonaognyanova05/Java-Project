@@ -7,6 +7,9 @@ import { createShipment } from '../../services/shipmentApi';
 
 jest.mock('../../services/customerApi');
 jest.mock('../../services/shipmentApi');
+jest.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({ user: { username: 'admin' }, loading: false, error: '', signOut: jest.fn() }),
+}));
 
 test('the existing shipment form submits inside a single shared layout', async () => {
   getCustomers.mockResolvedValue([{ id: 1, firstName: 'Иван', lastName: 'Петров', email: 'ivan@example.com' }]);

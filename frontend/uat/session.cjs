@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const net = require('node:net');
 const { randomUUID } = require('node:crypto');
+const { createAdminRequest } = require('../e2e/auth.cjs');
 
 const frontend = path.resolve(__dirname, '..');
 const backendDirectory = path.resolve(frontend, '../smart-shipment-tracking');
@@ -18,12 +19,24 @@ const writeState = (state) => {
   fs.writeFileSync(temporary, JSON.stringify(state, null, 2));
   fs.renameSync(temporary, stateFile);
 };
+let adminRequest;
 
 async function api(route, data) {
+  if (adminRequest) {
+    const response = await adminRequest.fetch(route, { method: data === undefined ? 'GET' : 'POST', data, timeout: 10000 });
+    if (response.ok()) return response.json();
+    if (![401, 403].includes(response.status())) throw new Error(route + ': HTTP ' + response.status());
+    await adminRequest.dispose();
+    adminRequest = null;
+  }
   const response = await fetch(backendURL + route, {
     method: data === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(10000),
     ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   });
+  if (response.status === 401 || response.status === 403) {
+    adminRequest = await createAdminRequest(backendURL);
+    return api(route, data);
+  }
   if (!response.ok) throw new Error(route + ': HTTP ' + response.status);
   return response.json();
 }
@@ -164,4 +177,5 @@ const action = process.argv[2] || 'status';
 const run = action === 'start' ? start : action === 'stop' ? stop : action === 'worker' ? worker
   : action === 'status' ? async () => printSession(readState() || { phase: 'not-started' })
     : async () => { throw new Error('Use start, stop, or status'); };
-run().catch((error) => { console.error(error.message); process.exitCode = 1; });
+run().catch((error) => { console.error(error.message); process.exitCode = 1; })
+  .finally(async () => { if (action !== 'worker') await adminRequest?.dispose(); });

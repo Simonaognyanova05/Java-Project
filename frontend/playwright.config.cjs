@@ -28,7 +28,7 @@ module.exports = defineConfig({
   webServer: [
     {
       command: 'node e2e/start-backend.cjs',
-      url: `http://127.0.0.1:${backendPort}/__e2e/health`,
+      url: `http://127.0.0.1:${backendPort}/api/auth/session`,
       timeout: 180000,
       reuseExistingServer: false,
       stdout: 'ignore',
