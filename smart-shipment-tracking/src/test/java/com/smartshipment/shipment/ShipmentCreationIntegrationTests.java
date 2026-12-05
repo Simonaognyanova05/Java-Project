@@ -44,6 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Import(ShipmentCreationIntegrationTests.FixedClockConfiguration.class)
 class ShipmentCreationIntegrationTests {
     private static final Instant CREATED_AT = Instant.parse("2026-10-27T10:00:00Z");

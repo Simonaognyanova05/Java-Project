@@ -36,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Transactional
 class ShipmentAssignmentIntegrationTests {
     @Autowired private ShipmentAssignmentService assignments;

@@ -44,3 +44,5 @@
   .footer span:last-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .navItem { transition: none; } }
+.account { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.account [role="alert"] { color: var(--color-danger); font-size: 12px; max-width: 180px; }

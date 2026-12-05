@@ -174,7 +174,7 @@ test('QR endpoint returns a decodable PNG with the public tracking URL', async (
   const png = await response.body();
   expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   const decoded = await request.post('/__e2e/decode-qr', { data: png, headers: { 'Content-Type': 'image/png' } });
-  expect(await decoded.json()).toEqual({ text: 'http://127.0.0.1:13000/api/tracking/' + fixture.shipment.trackingNumber });
+  expect(await decoded.json()).toEqual({ text: `http://127.0.0.1:${process.env.E2E_FRONTEND_PORT || '13000'}/tracking/` + fixture.shipment.trackingNumber });
 });
 
 test('overdue query supports pagination and validates its limits', async ({ request }) => {
@@ -292,7 +292,7 @@ test('shipment list exposes new records, pagination and combined search filters'
 });
 
 test('OpenAPI describes production routes and live API errors use ProblemDetail', async ({ request }) => {
-  const docs = await request.get('http://127.0.0.1:18080/v3/api-docs');
+  const docs = await request.get(`http://127.0.0.1:${process.env.E2E_BACKEND_PORT || '18080'}/v3/api-docs`);
   expect(docs.status()).toBe(200);
   const spec = await docs.json();
   expect(spec.info.title).toBe('Smart Shipment Tracking API');

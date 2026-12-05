@@ -106,3 +106,27 @@ test('normalizes a configured base URL with trailing slashes', async () => {
     else process.env.REACT_APP_API_BASE_URL = previous;
   }
 });
+
+test('sends the CSRF cookie value on writes but not reads', async () => {
+  document.cookie = 'XSRF-TOKEN=test-csrf-token; path=/';
+  try {
+    reply(204);
+    await apiRequest('/customers', { method: 'DELETE' });
+    expect(global.fetch.mock.calls[0][1].headers.get('X-XSRF-TOKEN')).toBe('test-csrf-token');
+    expect(global.fetch.mock.calls[0][1].credentials).toBe('same-origin');
+    await apiRequest('/customers');
+    expect(global.fetch.mock.calls[1][1].headers.has('X-XSRF-TOKEN')).toBe(false);
+  } finally { document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/'; }
+});
+
+test('announces expired sessions but leaves a rejected login to the form', async () => {
+  const listener = jest.fn();
+  window.addEventListener('auth:expired', listener);
+  try {
+    reply(401, '{}');
+    await expect(apiRequest('/customers')).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    await expect(apiRequest('/auth/login', { method: 'POST' })).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+  } finally { window.removeEventListener('auth:expired', listener); }
+});

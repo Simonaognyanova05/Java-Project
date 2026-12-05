@@ -1,5 +1,106 @@
 const { test, expect, unique, createTrip, createShipment, tripBody, navigate } = require('./helpers.cjs');
 
+test.describe('anonymous tracking', () => {
+test.use({ browserAdmin: false });
+test('public tracking opens the QR destination, refreshes and supports manual search', async ({ page, request, fixture }) => {
+  const qr = await request.get(`/api/shipments/${fixture.shipment.id}/qr-code`);
+  const decoded = await request.post('/__e2e/decode-qr', {
+    data: await qr.body(), headers: { 'Content-Type': 'image/png' },
+  });
+  const { text } = await decoded.json();
+  await page.goto(text);
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'История на пратката' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Основна навигация' })).toHaveCount(0);
+  const shipment = await (await request.get(`/api/shipments/${fixture.shipment.id}`)).json();
+  const accepted = await request.patch(`/api/shipments/${shipment.id}/status`, {
+    data: { status: 'ACCEPTED', employeeId: fixture.employeeId, expectedVersion: shipment.version },
+  });
+  expect(accepted.status()).toBe(200);
+  await page.getByRole('button', { name: 'Обнови', exact: true }).click();
+  await expect(page.getByText('Пратката е приета и се подготвя за транспорт.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Пратката е приета и се подготвя за транспорт.')).toBeVisible();
+  const body = await page.locator('body').innerText();
+  expect(body).not.toContain('Мария E2E');
+  expect(body).not.toContain(fixture.customer.email);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Smart Shipment Tracking' }).click();
+  await page.getByLabel('Tracking номер').fill(fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Проследи', exact: true }).click();
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+});
+
+test('public tracking recovers from missing numbers and temporary server errors', async ({ page, fixture }) => {
+  await page.goto('/tracking/missing');
+  await expect(page.getByRole('alert')).toContainText('Не е намерена пратка');
+  await page.route('**/api/tracking/' + fixture.shipment.trackingNumber,
+    (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await page.getByLabel('Tracking номер').fill(fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Проследи', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('временно не е достъпно');
+  await page.unroute('**/api/tracking/' + fixture.shipment.trackingNumber);
+  await page.getByRole('button', { name: 'Опитай отново' }).click();
+  await expect(page.getByText(fixture.shipment.trackingNumber, { exact: true })).toBeVisible();
+});
+
+});
+
+test.describe('admin authentication', () => {
+  test.use({ browserAdmin: false });
+
+  test('admin login protects direct links, supports writes and revokes the session on logout', async ({ page }) => {
+    await page.goto('/customers');
+    await expect(page.getByRole('heading', { name: 'Вход за администратор' })).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel('Потребителско име').fill('e2e-admin');
+    await page.getByLabel('Парола', { exact: true }).fill('wrong');
+    await page.getByRole('button', { name: 'Влез', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Грешно потребителско име или парола');
+    await expect(page.getByLabel('Парола', { exact: true })).toHaveValue('');
+    await page.getByLabel('Парола', { exact: true }).fill('test-admin-password');
+    await page.getByLabel('Парола', { exact: true }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Клиенти', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/customers$/);
+    const cookie = (await page.context().cookies()).find((item) => item.name === 'JSESSIONID');
+    expect(cookie.httpOnly).toBe(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Нов клиент', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Име', { exact: false }).first().fill('Админ');
+    await dialog.getByLabel('Фамилия').fill('Login');
+    const email = unique() + '@example.com';
+    await dialog.getByLabel('Имейл').fill(email);
+    await dialog.getByLabel('Телефон').fill('+359888123456');
+    await dialog.getByRole('button', { name: 'Създай клиент' }).click();
+    await expect(page.getByRole('row').filter({ hasText: email })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Изход', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Вход за администратор' })).toBeVisible();
+    expect((await page.request.get('/api/customers')).status()).toBe(401);
+    // Login must also work after logout has cleared the CSRF cookie.
+    await page.getByLabel('Потребителско име').fill('e2e-admin');
+    await page.getByLabel('Парола', { exact: true }).fill('test-admin-password');
+    await page.getByRole('button', { name: 'Влез', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Клиенти', exact: true })).toBeVisible();
+  });
+
+  test('expired sessions return to login while public tracking stays accessible', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Потребителско име').fill('e2e-admin');
+    await page.getByLabel('Парола', { exact: true }).fill('test-admin-password');
+    await page.getByRole('button', { name: 'Влез', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible();
+    await page.context().clearCookies({ name: 'JSESSIONID' });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Вход за администратор' })).toBeVisible();
+    await page.getByRole('link', { name: 'Проследете пратка без вход →' }).click();
+    await expect(page.getByLabel('Tracking номер')).toBeVisible();
+    expect((await page.request.get('/api/tracking/missing')).status()).toBe(404);
+    expect((await page.request.post('/api/shipments', { data: {} })).status()).toBe(403);
+  });
+});
+
 test('all navigation routes, shared layout and unknown-route recovery', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible();
@@ -360,7 +461,7 @@ test('shipment list supports tracking/status filters, reset and real pagination'
 });
 
 test('OpenAPI Swagger UI renders the definition and executes a live read request', async ({ page }) => {
-  await page.goto('http://127.0.0.1:18080/swagger-ui/index.html');
+  await page.goto(`http://127.0.0.1:${process.env.E2E_BACKEND_PORT || '18080'}/swagger-ui/index.html`);
   await expect(page.locator('.swagger-ui .info .title')).toContainText('Smart Shipment Tracking API');
   const listing = page.locator('.opblock-get').filter({ has: page.locator('[data-path="/api/shipments"]') });
   await listing.locator('.opblock-summary').click();

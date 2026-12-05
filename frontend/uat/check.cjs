@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { createAdminRequest } = require('../e2e/auth.cjs');
 
 (async () => {
   const output = path.resolve(__dirname, '../uat-results');
@@ -10,8 +11,11 @@ const { pathToFileURL } = require('node:url');
   assert.equal(session.phase, 'ready', 'Start UAT before running the readiness check');
   const caseCount = JSON.parse(fs.readFileSync(path.join(__dirname, 'scenarios.json'), 'utf8')).length;
   const browser = await chromium.launch();
+  let admin;
   try {
+    admin = await createAdminRequest(session.baseURL);
     const page = await browser.newPage({ locale: 'bg-BG' });
+    await page.context().addCookies((await admin.storageState()).cookies);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(pathToFileURL(session.protocol).href);
@@ -52,5 +56,5 @@ const { pathToFileURL } = require('node:url');
       environment: 'ready', protocolCases: caseCount, manuallyAccepted: 0, manualDecision: 'Не е взето' };
     fs.writeFileSync(path.join(output, 'readiness.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
-  } finally { await browser.close(); }
+  } finally { await admin?.dispose(); await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

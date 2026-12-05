@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 class CustomerCrudIntegrationTests {
 	@Autowired
 	private MockMvc mockMvc;

@@ -18,11 +18,15 @@ export async function apiRequest(path, options = {}) {
   if (typeof options.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) {
+    const token = document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='));
+    if (token) headers.set('X-XSRF-TOKEN', decodeURIComponent(token.slice('XSRF-TOKEN='.length)));
+  }
 
   let response;
   let text;
   try {
-    response = await fetch(API_BASE_URL + '/' + path.replace(/^\/+/, ''), { ...options, headers });
+    response = await fetch(API_BASE_URL + '/' + path.replace(/^\/+/, ''), { credentials: 'same-origin', ...options, headers });
     if (response.status !== 204 && response.status !== 205) text = await response.text();
   } catch (cause) {
     if (cause.name === 'AbortError' || options.signal?.aborted) throw cause;
@@ -39,6 +43,9 @@ export async function apiRequest(path, options = {}) {
     }
   }
   if (!response.ok) {
+    if (response.status === 401 && path.replace(/^\/+/, '') !== 'auth/login') {
+      window.dispatchEvent(new Event('auth:expired'));
+    }
     const message = [data?.message, data?.detail, data?.title]
       .find((value) => typeof value === 'string' && value.trim())
       || `Заявката не успя (${response.status}).`;

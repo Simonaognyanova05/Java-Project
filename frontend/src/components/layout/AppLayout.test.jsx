@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import AppRoutes from '../../app/AppRoutes';
 
+jest.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { username: 'admin' }, loading: false, error: '', signOut: jest.fn() }),
+}));
+
 jest.mock('../../features/shipments/CreateShipmentPage', () => {
   return function CreateShipmentRoute() { return <h1>Създаване на пратка</h1>; };
 });

@@ -10,6 +10,10 @@ and [ARCHITECTURE.md](ARCHITECTURE.md) for the backend contracts.
 `src/index.js` mounts `app/App.js`. Routes live in `app/AppRoutes.js` under the
 shared `AppLayout`. The layout owns the sidebar, header, footer, and main landmark;
 feature pages provide only their own content.
+Public `/tracking` routes sit outside this layout and own their header, main,
+and footer, without the dispatch navigation.
+Management routes are nested under `RequireAdmin`; `AuthProvider` is mounted in
+`app/App.js`. `/login` and the tracking routes remain public.
 
 | Directory | Contents |
 |---|---|
@@ -73,6 +77,11 @@ The client handles headers, JSON parsing, empty responses, cancellation, and
 `ApiError` contains `message`, `status`, `data`, and optional `fieldErrors`.
 Status `0` means no HTTP response was received. `AbortError` is passed through
 so cancelled reads can be ignored.
+
+The client sends the `XSRF-TOKEN` cookie value as `X-XSRF-TOKEN` on writes.
+Authentication uses the same-origin server session cookie, not localStorage.
+Management API 401 responses expire the local auth state and return to `/login`.
+Keep login failures on the login form and preserve the username for correction.
 
 | Response | Expected UI behavior |
 |---|---|

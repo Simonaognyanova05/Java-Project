@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Transactional
 class ShipmentListingIntegrationTests {
     private static final String SCHEMA = "listing_" + UUID.randomUUID().toString().replace("-", "");

@@ -41,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@com.smartshipment.security.AuthenticatedApiTest
 @Transactional
 class FleetStaffIntegrationTests {
     @Autowired MockMvc mvc;

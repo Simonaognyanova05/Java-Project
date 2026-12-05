@@ -1,13 +1,20 @@
 const { test: base, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
+const { createAdminRequest } = require('./auth.cjs');
 
 const test = base.extend({
+  browserAdmin: [true, { option: true }],
+  request: async ({ baseURL }, use) => {
+    const context = await createAdminRequest(baseURL);
+    try { await use(context); } finally { await context.dispose(); }
+  },
   fixture: async ({ request }, use) => {
     const response = await request.post('/__e2e/fixtures');
     expect(response.ok(), await response.text()).toBeTruthy();
     await use(await response.json());
   },
-  page: async ({ page }, use) => {
+  page: async ({ page, request, browserAdmin }, use) => {
+    if (browserAdmin) await page.context().addCookies((await request.storageState()).cookies);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await use(page);

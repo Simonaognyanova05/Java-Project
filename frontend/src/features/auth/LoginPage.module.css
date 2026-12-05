@@ -1,0 +1,11 @@
+.page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(ellipse at top, var(--color-ambient), transparent 70%); }
+.card { width: min(100%, 440px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 32px; box-shadow: var(--shadow-panel); }
+.brand { margin: 0 0 28px; font-size: 18px; font-weight: 700; }
+.brand span { color: var(--color-primary); }
+.card h1 { font-size: 26px; margin: 0 0 12px; }
+.intro { color: var(--color-text-muted); margin: 0 0 24px; }
+.card label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.card input { width: 100%; min-height: var(--control-height); padding: 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text); margin-bottom: 20px; }
+.error { color: var(--color-danger); }
+.trackingLink { display: block; margin-top: 24px; text-align: center; color: var(--color-primary); font-size: 14px; }
+@media (max-width: 480px) { .card { padding: 24px 20px; } }

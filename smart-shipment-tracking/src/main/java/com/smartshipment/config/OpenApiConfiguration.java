@@ -31,6 +31,8 @@ public class OpenApiConfiguration {
     OpenAPI shipmentOpenApi() {
         var components = new Components().addSchemas("ApiError", errorSchema())
                 .addResponses("BadRequest", errorResponse(400, "Bad Request", "Request validation failed."))
+                .addResponses("Unauthorized", errorResponse(401, "Unauthorized", "Administrator login required."))
+                .addResponses("Forbidden", errorResponse(403, "Forbidden", "Access denied. Reload the page and try again."))
                 .addResponses("NotFound", errorResponse(404, "Not Found", "Requested record was not found."))
                 .addResponses("Conflict", errorResponse(409, "Conflict", "The operation conflicts with current data or business rules."))
                 .addResponses("InternalServerError", errorResponse(500, "Internal Server Error", "An unexpected error occurred."));
@@ -41,7 +43,9 @@ public class OpenApiConfiguration {
                         Assignments reserve capacity and require the shipment's current version.
                         Statuses: CREATED -> ACCEPTED -> LOADED -> IN_TRANSIT -> DELIVERED.
                         Loading has service logic; its HTTP route is still pending.
-                        Status requests supply an active employee ID. Account authentication is not implemented.
+                        Management endpoints require an admin session. Public tracking does not require login.
+                        Log in through the frontend; writes also require the X-XSRF-TOKEN header.
+                        Status requests supply an active employee ID.
                         """);
         return new OpenAPI().info(info).components(components);
     }
@@ -52,6 +56,11 @@ public class OpenApiConfiguration {
             var responses = operation.getResponses();
             responses.putIfAbsent("400", reference("BadRequest"));
             responses.putIfAbsent("500", reference("InternalServerError"));
+            String packageName = method.getBeanType().getPackageName();
+            if (!packageName.startsWith("com.smartshipment.tracking.") && !packageName.startsWith("com.smartshipment.security")) {
+                responses.putIfAbsent("401", reference("Unauthorized"));
+                responses.putIfAbsent("403", reference("Forbidden"));
+            }
 
             boolean hasPathParameter = Arrays.stream(method.getMethodParameters())
                     .anyMatch(parameter -> parameter.hasParameterAnnotation(PathVariable.class));
