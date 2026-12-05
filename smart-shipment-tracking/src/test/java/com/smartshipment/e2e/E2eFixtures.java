@@ -17,6 +17,8 @@ import com.smartshipment.customer.entity.Customer;
 import com.smartshipment.customer.service.CustomerService;
 import com.smartshipment.employee.entity.Employee;
 import com.smartshipment.employee.repository.EmployeeRepository;
+import com.smartshipment.security.AdminAccountRepository;
+import com.smartshipment.security.TestAdminAccount;
 import com.smartshipment.shipment.dto.AssignTripRequest;
 import com.smartshipment.shipment.dto.ShipmentRequest;
 import com.smartshipment.shipment.dto.ShipmentStatusRequest;
@@ -34,6 +36,8 @@ import com.smartshipment.trip.service.TripService;
 import com.smartshipment.vehicle.entity.Vehicle;
 import com.smartshipment.vehicle.repository.VehicleRepository;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +47,11 @@ import org.springframework.web.bind.annotation.*;
 @TestConfiguration(proxyBeanMethods = false)
 @Profile("e2e")
 public class E2eFixtures {
+    @Bean
+    SmartInitializingSingleton seedAdminAccount(AdminAccountRepository accounts) {
+        return () -> TestAdminAccount.seed(accounts);
+    }
+
     @RestController
     @Profile("e2e")
     @RequestMapping("/__e2e")

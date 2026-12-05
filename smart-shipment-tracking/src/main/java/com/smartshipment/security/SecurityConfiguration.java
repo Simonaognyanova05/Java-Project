@@ -3,30 +3,29 @@ package com.smartshipment.security;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@EnableConfigurationProperties(AdminProperties.class)
 public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return AdminPasswords.encoder();
     }
 
     @Bean
-    UserDetailsService adminUser(AdminProperties properties, PasswordEncoder encoder) {
-        return new InMemoryUserDetailsManager(User.withUsername(properties.username().trim())
-                .password(encoder.encode(properties.password())).roles("ADMIN").build());
+    UserDetailsService adminUser(AdminAccountRepository accounts) {
+        return username -> accounts.findById(1)
+                .filter(account -> account.username().equals(username) && AdminPasswords.isValidHash(account.passwordHash()))
+                .map(account -> User.withUsername(account.username()).password(account.passwordHash()).roles("ADMIN").build())
+                .orElseThrow(() -> new UsernameNotFoundException("Administrator account not available"));
     }
 
     @Bean

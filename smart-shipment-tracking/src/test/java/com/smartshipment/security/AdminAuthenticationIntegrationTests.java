@@ -1,6 +1,7 @@
 package com.smartshipment.security;
 
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,34 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AdminAuthenticationIntegrationTests {
     @Autowired MockMvc mvc;
+    @Autowired AdminAccountRepository accounts;
+
+    @BeforeEach
+    void seedAdmin() {
+        TestAdminAccount.seed(accounts);
+    }
+
+    @Test
+    void passwordChangesInDatabaseApplyToNewLoginsWithoutRestart() throws Exception {
+        accounts.saveAndFlush(new AdminAccount("e2e-admin", AdminPasswords.encoder().encode("replacement-test-password")));
+        Cookie token = csrfCookie(null);
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .param("username", "e2e-admin").param("password", "test-admin-password"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .param("username", "e2e-admin").param("password", "replacement-test-password"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void emptyAdminTableDisallowsLoginButDoesNotBlockPublicTracking() throws Exception {
+        accounts.deleteAll();
+        Cookie token = csrfCookie(null);
+        mvc.perform(post("/api/auth/login").cookie(token).header("X-XSRF-TOKEN", token.getValue())
+                        .param("username", "e2e-admin").param("password", "test-admin-password"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tracking/missing")).andExpect(status().isNotFound());
+    }
 
     @Test
     void anonymousClientsCanTrackButCannotReadManagementOrSwagger() throws Exception {

@@ -42,8 +42,10 @@ parameters, and expected client errors are not logged separately.
 
 ## Authentication
 
-`security` configures one in-memory admin from the required `ADMIN_USERNAME` and
-`ADMIN_PASSWORD` backend settings. The password is BCrypt-encoded at startup.
+The `admin_account` table holds one admin username and its salted Argon2id hash.
+An offline command generates the hash and Spring Security reads it from the
+database on login. Startup does not require an admin row; login is unavailable
+until the account is provisioned.
 Spring Security requires `ROLE_ADMIN` for management endpoints and Swagger.
 Public tracking and the session bootstrap remain available without login.
 
@@ -249,4 +251,4 @@ See [the E2E report](docs/E2E_TEST_REPORT.md) for results and coverage boundarie
 - Add pagination for other resource lists and broader shipment search fields.
 - Introduce versioned database migrations.
 - Link event actors to authenticated accounts. At present, callers supply an
-  active employee ID; the configured admin is not tied to an employee record.
+  active employee ID; the admin account is not tied to an employee record.

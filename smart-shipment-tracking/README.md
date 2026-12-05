@@ -8,8 +8,7 @@ transaction rules.
 
 1. Install JDK 21 and PostgreSQL. Maven Wrapper is included.
 2. In this directory, copy `.env.example` to `.env` and fill in your database
-   connection settings, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`. The file uses
-   `KEY=value` syntax without surrounding quotes.
+   connection settings. The file uses `KEY=value` syntax without surrounding quotes.
 3. Create a database named `smart_shipment_tracking` (or change `DB_URL` to match
    your database).
 4. For a **new, empty database**, apply the SQL scripts in this order:
@@ -24,10 +23,12 @@ transaction rules.
    database/add_shipment_expected_delivery.sql
    database/create_tracking_events.sql
    database/merge_pr4_fields.sql
+   database/create_admin_account.sql
    ```
 
    Scripts are applied manually, for example through pgAdmin. For an existing
-   database, apply only the missing scripts; they are not idempotent migrations.
+   database, apply only the missing scripts. To add admin login to an existing
+   installation, run `database/create_admin_account.sql` once in that database.
 5. Start the application from this directory:
 
    ```powershell
@@ -52,11 +53,35 @@ printed codes keep their old URL.
 
 ## Admin login
 
-Open the frontend at **http://localhost:3000/login** and use the credentials from
-the backend's `.env`. Both admin settings are required; there is no default
-production password or public registration. Restart Java after changing them.
-The configured password is BCrypt-encoded when the in-memory admin account is
-created. No user table or database migration is needed.
+From the backend directory, run these commands in an interactive terminal:
+
+```powershell
+.\mvnw.cmd -DskipTests package
+java -jar target/smart-shipment-tracking-0.0.1-SNAPSHOT.jar --hash-admin-password
+```
+
+Enter a password of at least 8 characters twice. The generator hides input and
+prints only the Argon2id hash. Create the first admin in the PostgreSQL database
+from step 3 (for example, in the pgAdmin Query Tool). Replace the placeholder
+with the entire generated `$argon2id$...` value:
+
+```sql
+INSERT INTO public.admin_account (id, username, password_hash)
+VALUES (1, 'admin', '<generated Argon2id hash>');
+```
+
+Open **http://localhost:3000/login** and enter `admin` and the original password.
+The table allows a single admin account. If it already exists, use `UPDATE`
+instead of `INSERT` to rotate its password:
+
+```sql
+UPDATE public.admin_account SET password_hash = '<generated Argon2id hash>' WHERE id = 1;
+```
+
+Changes take effect on the next login without restarting Java. An empty table
+allows startup and public tracking but nobody can sign in. Remove any obsolete
+`ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `ADMIN_PASSWORD_HASH` entries from `.env`.
+Use HTTPS in deployments to protect the password in transit.
 
 Spring Security protects all management endpoints, QR generation, and Swagger.
 Only `GET /api/tracking/{trackingNumber}` and the session bootstrap are public.

@@ -47,8 +47,8 @@ the backend's `.env`, not here.
 Management pages use the shared sidebar, header, breadcrumbs, and footer. Below 768px,
 the sidebar opens as a keyboard-accessible drawer.
 
-Management routes require an admin session. Set `ADMIN_USERNAME` and
-`ADMIN_PASSWORD` in the backend's `.env`, restart Java, and open `/login`.
+Management routes require an admin session. Follow the [backend login setup](../smart-shipment-tracking/README.md#admin-login)
+to create the admin account in PostgreSQL, then open `/login`.
 The header displays the signed-in username and an **Изход** button. Sessions
 survive reloads; a 401 response sends the user back to login. Failed session
 checks and failed logout offer retry rather than pretending the operation worked.
@@ -177,8 +177,8 @@ The launcher builds the frontend, starts a PostgreSQL-backed test environment,
 and prints a link and a protocol file path in Downloads. `UAT_DATABASE=h2` selects
 H2 instead. The protocol contains the test records, steps, expected outcomes, and
 fields for the user's results. It can export JSON or print to PDF.
-The isolated E2E/UAT admin account is `e2e-admin` / `test-admin-password`, configured
-only in test resources. The launcher and smoke checks authenticate their fixture
+The isolated E2E/UAT admin account is `e2e-admin` / `test-admin-password`, seeded by
+test fixtures. The launcher and smoke checks authenticate their fixture
 requests; manual management checks start with login. Restart an older UAT session
 after updating to the login-enabled build, after retaining its acceptance results.
 
